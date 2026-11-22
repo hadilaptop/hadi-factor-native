@@ -54,7 +54,7 @@ export async function getPayments(): Promise<Payment[]> {
     return result;
   } catch (error) {
     console.error("خطا در دریافت دریافتی‌ها:", error);
-    return [];
+    throw error;
   }
 }
 

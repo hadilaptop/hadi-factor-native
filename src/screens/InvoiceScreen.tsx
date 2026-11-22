@@ -221,6 +221,12 @@ export default function InvoiceScreen({
   );
 
   const [rows, setRows] = useState(() => normalizeInvoiceItems(invoiceToEdit?.items));
+  const [discountAmount, setDiscountAmount] = useState(() =>
+    String(invoiceToEdit?.discountAmount ?? ""),
+  );
+  const [taxPercent, setTaxPercent] = useState(() =>
+    String(invoiceToEdit?.taxPercent ?? ""),
+  );
 
   const [noteText, setNoteText] = useState(() => {
     if (invoiceToEdit && invoiceToEdit.note !== undefined)
@@ -351,6 +357,15 @@ export default function InvoiceScreen({
     return acc + q * p;
   }, 0);
 
+  const normalizedDiscount = Math.max(
+    0,
+    Math.min(grandTotal, parseNumber(discountAmount) || 0),
+  );
+  const taxableAmount = Math.max(0, grandTotal - normalizedDiscount);
+  const normalizedTaxPercent = Math.max(0, parseNumber(taxPercent) || 0);
+  const taxAmount = Math.round((taxableAmount * normalizedTaxPercent) / 100);
+  const finalTotal = taxableAmount + taxAmount;
+
   const addRow = () => {
     if (rows.length < MAX_ROWS) {
       setRows([
@@ -463,7 +478,10 @@ export default function InvoiceScreen({
         type: invoiceType,
         number: invoiceNumber,
         date: invoiceDate,
-        amount: grandTotal,
+        amount: finalTotal,
+        discountAmount: normalizedDiscount,
+        taxPercent: normalizedTaxPercent,
+        taxAmount,
         note: noteText,
         items: rows,
         createdAt: invoiceToEdit?.createdAt ?? new Date().toISOString(),
@@ -754,6 +772,13 @@ export default function InvoiceScreen({
               <InvoiceItemsList
                 rows={rows}
                 grandTotal={grandTotal}
+                discountAmount={discountAmount}
+                taxPercent={taxPercent}
+                discountValue={normalizedDiscount}
+                taxAmount={taxAmount}
+                finalTotal={finalTotal}
+                onChangeDiscount={setDiscountAmount}
+                onChangeTaxPercent={setTaxPercent}
                 canAddRow={rows.length < MAX_ROWS}
                 onAddRow={addRow}
                 onRemoveRow={removeRow}
@@ -814,7 +839,11 @@ export default function InvoiceScreen({
               buyerAddress={buyerAddress}
               rows={rows}
               grandTotal={grandTotal}
-              amountInWords={convertNumberToPersianWords(grandTotal)}
+              discountAmount={normalizedDiscount}
+              taxPercent={normalizedTaxPercent}
+              taxAmount={taxAmount}
+              finalTotal={finalTotal}
+              amountInWords={convertNumberToPersianWords(finalTotal)}
               noteText={noteText}
             />
           )}

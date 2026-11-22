@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, StatusBar, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, StatusBar, View, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Font from 'expo-font';
@@ -14,6 +14,7 @@ import CustomerLedger from './src/screens/CustomerLedger';
 import CustomerFullStatement from './src/screens/CustomerFullStatement';
 import CustomerPayment from './src/screens/CustomerPayment';
 import BottomNav from './src/components/BottomNav';
+import CustomText from './src/components/CustomText';
 import { Customer, getCustomers, saveCustomer, deleteCustomer } from './src/storage/customerStorage';
 import { nativeDb } from './src/services/database';
 import { getInvoices, deleteInvoice, StoredInvoice } from './src/storage/invoiceStorage';
@@ -45,6 +46,7 @@ export default function App() {
     null,
   );
   const [customersLoaded, setCustomersLoaded] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
   const [invoiceReturnScreen, setInvoiceReturnScreen] = useState("dashboard");
 
   useEffect(() => {
@@ -70,11 +72,15 @@ export default function App() {
         setCustomers(savedCustomers);
         setInvoices(savedInvoices);
         setPayments(savedPayments);
+        setDataLoadError(null);
 
         // Resume an already-enabled pending backup in the background.
         void nativeDb.initializeCloudBackupSafety().catch(() => undefined);
       } catch (error) {
-        console.error("خطا در بارگذاری مشتری‌ها:", error);
+        console.error("خطا در بارگذاری اطلاعات SQLite:", error);
+        setDataLoadError(
+          "بارگذاری اطلاعات از پایگاه داده انجام نشد. اطلاعات شما حذف نشده‌اند؛ اتصال پایگاه داده را بررسی و دوباره تلاش کنید.",
+        );
       } finally {
         setCustomersLoaded(true);
       }
@@ -331,6 +337,42 @@ export default function App() {
       </View>
     );
 
+  if (dataLoadError) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <SafeAreaView style={styles.errorContainer}>
+            <CustomText style={styles.errorTitle}>خطا در بارگذاری اطلاعات</CustomText>
+            <CustomText style={styles.errorMessage}>{dataLoadError}</CustomText>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => {
+                setCustomersLoaded(false);
+                setDataLoadError(null);
+                void Promise.all([getCustomers(), getInvoices(), getPayments()])
+                  .then(([savedCustomers, savedInvoices, savedPayments]) => {
+                    setCustomers(savedCustomers);
+                    setInvoices(savedInvoices);
+                    setPayments(savedPayments);
+                    void nativeDb.initializeCloudBackupSafety().catch(() => undefined);
+                  })
+                  .catch((error) => {
+                    console.error("خطا در تلاش مجدد برای بارگذاری SQLite:", error);
+                    setDataLoadError(
+                      "بارگذاری اطلاعات همچنان ناموفق است. لطفاً دوباره تلاش کنید.",
+                    );
+                  })
+                  .finally(() => setCustomersLoaded(true));
+              }}
+            >
+              <CustomText style={styles.retryButtonText}>تلاش مجدد</CustomText>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
+  }
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -392,5 +434,36 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#0d2b43",
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 28,
+    backgroundColor: "#0d2b43",
+  },
+  errorTitle: {
+    color: "#ffffff",
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 14,
+  },
+  errorMessage: {
+    color: "#e0f2fe",
+    fontSize: 15,
+    textAlign: "center",
+    lineHeight: 26,
+  },
+  retryButton: {
+    marginTop: 24,
+    backgroundColor: "#10b981",
+    borderRadius: 12,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+  },
+  retryButtonText: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "700",
   },
 });

@@ -260,6 +260,9 @@ export default function CustomerFullStatement({
             date: inv.date || "",
             rawDate: inv.createdAt || inv.date || "",
             amount: Number(inv.amount || 0),
+            discountAmount: Number(inv.discountAmount || 0),
+            taxPercent: Number(inv.taxPercent || 0),
+            taxAmount: Number(inv.taxAmount || 0),
             items: parsedItems || [],
           };
         });
@@ -538,13 +541,14 @@ export default function CustomerFullStatement({
                     )}
 
                     {/* Transaction Rows */}
-                    {statementTransactions.map((item: any) => (
+                    {statementTransactions.map((item: any, index: number) => (
                       <React.Fragment key={item.id}>
                         <TouchableOpacity
                           onLayout={(event) => { transactionRowYRef.current[item.id] = event.nativeEvent.layout.y; }}
                           activeOpacity={item.kind === "invoice" ? 0.7 : 1}
                           style={[
                             styles.tableRow,
+                            index % 2 === 1 ? styles.alternateTableRow : styles.normalTableRow,
                             item.method === "تسویه حساب" &&
                               styles.settlementRow,
                           ]}
@@ -618,8 +622,20 @@ export default function CustomerFullStatement({
                         {/* Expanded Invoice Items */}
                         {item.kind === "invoice" &&
                           expandedItems[item.id] &&
-                          item.items?.length > 0 && (
-                            <View style={styles.expandedItemsBox}>
+                          (
+                            <View
+                              style={[
+                                styles.expandedItemsBox,
+                                {
+                                  backgroundColor:
+                                    item.method === "تسویه حساب"
+                                      ? "#d1fae5"
+                                      : index % 2 === 1
+                                        ? "#eef6fc"
+                                        : "#ffffff",
+                                },
+                              ]}
+                            >
                               <View style={styles.expandedHeader}>
                                 <CustomText
                                   style={[
@@ -696,6 +712,20 @@ export default function CustomerFullStatement({
                                   </View>
                                 );
                               })}
+                              <View style={{ width: "50%", alignSelf: "flex-start", marginTop: 0 }}>
+                                <View style={{ flexDirection: "row-reverse", alignItems: "center", paddingVertical: 3, borderBottomWidth: 1, borderColor: '#2f3a48' }}>
+                                  <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20 }]}>تخفیف</CustomText>
+                                  <CustomText style={[styles.expTd, { flex: 1.3, textAlign: "left" }]}>{formatCellNumber(item.discountAmount)+ " " +"-" }</CustomText>
+                                </View>
+                                <View style={{ flexDirection: "row-reverse", alignItems: "center", paddingVertical: 3 }}>
+                                  <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20 }]}>مالیات ({toPersianDigits(item.taxPercent)}٪)</CustomText>
+                                  <CustomText style={[styles.expTd, { flex: 1.3, textAlign: "left" }]}>{formatCellNumber(item.taxAmount)}</CustomText>
+                                </View>
+                              </View>
+                              <View style={{ flexDirection: "row-reverse", alignItems: "center", width: "50%", marginTop: 0, paddingTop: 3, borderTopWidth: 1, borderColor: '#28303b' }}>
+                                <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20, fontWeight: "bold", color: "#1e3a8a" }]}>مبلغ نهایی فاکتور</CustomText>
+                                <CustomText style={[styles.expTd, { flex: 1.3, textAlign: "left", fontWeight: "bold", color: "#1e3a8a" }]}>{formatCellNumber(item.amount)}</CustomText>
+                              </View>
                             </View>
                           )}
                       </React.Fragment>
@@ -1070,7 +1100,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     backgroundColor: "#cde8ff",
     borderBottomWidth: 1.5,
-    borderColor: "#cbd5e1",
+    borderColor: "#244266",
     paddingVertical: 12,
     paddingHorizontal: 6,
   },
@@ -1080,11 +1110,17 @@ const styles = StyleSheet.create({
   },
   tableRow: {
     flexDirection: "row-reverse",
-    borderBottomWidth: 1,
-    borderColor: "#414448",
+    borderBottomWidth: 1.5,
+    borderColor: "#000000",
     paddingVertical: 16,
     paddingHorizontal: 6,
     alignItems: "center",
+  },
+  normalTableRow: {
+    backgroundColor: "#ffffff",
+  },
+  alternateTableRow: {
+    backgroundColor: "#eef6fc",
   },
   startBalanceRow: {
     backgroundColor: "#fffbeb",
@@ -1111,20 +1147,20 @@ const styles = StyleSheet.create({
     backgroundColor: "#eeeeee",
     paddingHorizontal: 85,
     paddingVertical: 6,
-    borderBottomWidth: 1,
+    borderBottomWidth: 2,
   },
   expandedHeader: {
     flexDirection: "row-reverse",
-    borderBottomWidth: 1,
-    borderColor: "#241eda",
+    borderBottomWidth: 1.5,
+    borderColor: "#23223a",
     paddingBottom: 10,
   },
   expTh: { fontSize: 18, color: "#153868" },
   expandedRow: {
     flexDirection: "row-reverse",
     paddingVertical: 3,
-    borderBottomWidth: 0.5,
-    borderColor: "#e2e8f0",
+    borderBottomWidth: 1,
+    borderColor: "#131a24",
   },
   expTd: { fontSize: 16, color: "153868" },
   finalBalanceLabel: {

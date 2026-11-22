@@ -52,6 +52,10 @@ interface InvoicePreviewProps {
   buyerAddress: string;
   rows: any[];
   grandTotal: number;
+  discountAmount: number;
+  taxPercent: number;
+  taxAmount: number;
+  finalTotal: number;
   amountInWords: string;
   noteText: string;
   captureTargetRef?: React.RefObject<React.ComponentRef<typeof View> | null>;
@@ -79,6 +83,10 @@ export default function InvoicePreview({
   buyerAddress,
   rows,
   grandTotal,
+  discountAmount,
+  taxPercent,
+  taxAmount,
+  finalTotal,
   amountInWords,
   noteText,
   captureTargetRef,
@@ -288,9 +296,24 @@ export default function InvoicePreview({
                 })}
               </View>
 
-              <View style={[styles.previewTotalFinal, { backgroundColor: themeColors.light }]}>
-                <Text style={styles.previewTotalLabel}>مبلغ نهایی فاکتور:</Text>
-                <Text style={styles.previewTotalValue}>{formatNumber(grandTotal)} ریال</Text>
+              <View style={[styles.previewSummary, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
+                <View style={styles.previewSummaryRow}>
+                  <Text style={styles.previewSummaryLabel}>جمع کل اقلام:</Text>
+                  <Text style={styles.previewSummaryValue}>{formatNumber(grandTotal)} ریال</Text>
+                </View>
+                <View style={styles.previewSummaryRow}>
+                  <Text style={styles.previewSummaryLabel}>تخفیف:</Text>
+                  <Text style={styles.previewSummaryValue}>- {formatNumber(discountAmount)} ریال</Text>
+                </View>
+                <View style={styles.previewSummaryRow}>
+                  <Text style={styles.previewSummaryLabel}>مالیات بر ارزش افزوده ({toPersianDigits(taxPercent)}٪):</Text>
+                  <Text style={styles.previewSummaryValue}>{formatNumber(taxAmount)} ریال</Text>
+                </View>
+                <View style={[styles.previewSummaryDivider, { backgroundColor: themeColors.border }]} />
+                <View style={[styles.previewTotalFinal, { backgroundColor: "transparent" }]}>
+                  <Text style={styles.previewTotalLabel}>مبلغ نهایی قابل پرداخت:</Text>
+                  <Text style={styles.previewTotalValue}>{formatNumber(finalTotal)} ریال</Text>
+                </View>
               </View>
 
               <View style={[styles.amountInWords, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
@@ -573,8 +596,41 @@ const styles = StyleSheet.create({
   colQuantity: { width: "13%" },
   colUnitPrice: { width: "22%" },
   colTotal: { width: "28%", borderLeftWidth: 0 },
+  previewSummary: {
+    width: "78%",
+    alignSelf: "flex-start",
+    marginTop: 10,
+    padding: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: 8,
+  },
+  previewSummaryRow: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  previewSummaryLabel: {
+    fontFamily: "Vazirmatn",
+    fontSize: 21,
+    color: "#0f4c75",
+    textAlign: "right",
+    flexShrink: 1,
+  },
+  previewSummaryValue: {
+    fontFamily: "Vazirmatn",
+    fontSize: 21,
+    color: "#1b262c",
+    textAlign: "left",
+    flexShrink: 1,
+  },
+  previewSummaryDivider: {
+    height: 1,
+    marginVertical: 4,
+  },
   previewTotalFinal: {
-    width: "70%",
+    width: "100%",
     alignSelf: "flex-start",
     flexDirection: "row-reverse",
     justifyContent: "space-between",

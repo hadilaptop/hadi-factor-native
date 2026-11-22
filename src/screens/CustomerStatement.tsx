@@ -130,6 +130,18 @@ export default function CustomerStatementScreen({
           date: inv.date || '',
           rawDate: inv.createdAt || inv.date || '',
           amount: Number(inv.amount || 0),
+          discountAmount: parseNumber(inv.discountAmount ?? 0) || 0,
+          taxPercent: parseNumber(inv.taxPercent ?? 0) || 0,
+          taxAmount:
+            inv.taxAmount !== undefined && inv.taxAmount !== null && inv.taxAmount !== ''
+              ? (parseNumber(inv.taxAmount) || 0)
+              : Math.round(
+                  Math.max(
+                    0,
+                    (Array.isArray(parsedItems) ? parsedItems.reduce((sum: number, it: any) => sum + getItemTotal(it), 0) : 0) -
+                      (parseNumber(inv.discountAmount ?? 0) || 0),
+                  ) * (parseNumber(inv.taxPercent ?? 0) || 0) / 100,
+                ),
           items: parsedItems || [],
         };
       });
@@ -338,7 +350,7 @@ export default function CustomerStatementScreen({
                 </TouchableOpacity>
 
                 {/* Expanded Invoice Items */}
-                {item.kind === 'invoice' && expandedItems[item.id] && item.items?.length > 0 && (
+                {item.kind === 'invoice' && expandedItems[item.id] && (
                   <View style={[styles.expandedItemsBox, { direction: 'rtl' }]}>
                     <View style={styles.expandedHeader}>
                       <CustomText style={[styles.expTh, { width: '36%', textAlign: 'right' }]}>نام کالا</CustomText>
@@ -368,6 +380,20 @@ export default function CustomerStatementScreen({
                         </View>
                       );
                     })}
+                    <View style={{ width: '100%', marginTop: 6, paddingHorizontal: 4 }}>
+                      <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 8, backgroundColor: '#fff7ed', borderBottomWidth: 1, borderColor: '#fed7aa' }}>
+                        <CustomText style={[styles.expTd, { flex: 1, textAlign: 'right', fontWeight: '600', color: '#9a3412' }]}>تخفیف فاکتور</CustomText>
+                        <CustomText style={[styles.expTd, { minWidth: 90, textAlign: 'left', fontWeight: '600', color: '#9a3412' }]}>{formatCellNumber(item.discountAmount)}</CustomText>
+                      </View>
+                      <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 8, backgroundColor: '#eff6ff' }}>
+                        <CustomText style={[styles.expTd, { flex: 1, textAlign: 'right', fontWeight: '600', color: '#1e40af' }]}>مالیات ({toPersianDigits(item.taxPercent)}٪)</CustomText>
+                        <CustomText style={[styles.expTd, { minWidth: 90, textAlign: 'left', fontWeight: '600', color: '#1e40af' }]}>{formatCellNumber(item.taxAmount)}</CustomText>
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: 0, paddingTop: 3, borderTopWidth: 1.5, borderColor: '#475569' }}>
+                      <CustomText style={[styles.expTd, { width: '74%', textAlign: 'center', fontWeight: 'bold', color: '#1e3a8a' }]}>مبلغ نهایی فاکتور</CustomText>
+                      <CustomText style={[styles.expTd, { width: '26%', textAlign: 'left', fontWeight: 'bold', color: '#1e3a8a' }]}>{formatCellNumber(item.amount)}</CustomText>
+                    </View>
                   </View>
                 )}
               </React.Fragment>
@@ -667,8 +693,8 @@ const styles = StyleSheet.create({
   expandedRow: {
     flexDirection: 'row',
     paddingVertical: 3,
-    borderBottomWidth: 0.5,
-    borderColor: '#e2e8f0',
+    borderBottomWidth: 1,
+    borderColor: '#94a3b8',
   },
   expTd: { fontSize: 10, color: '#334155' },
   finalBalanceLabel: {

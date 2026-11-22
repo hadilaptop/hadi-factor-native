@@ -74,21 +74,16 @@ export async function getCustomers(): Promise<Customer[]> {
     return normalizedCustomers;
   } catch (error) {
     console.error("خطا در دریافت مشتری‌ها:", error);
-    return [];
+    throw error;
   }
 }
 
 /** دریافت کد بعدی مشتری */
 export async function getNextCustomerCode(): Promise<number> {
-  try {
-    await getCustomers();
-    const nextCode = await getStoredNextCustomerCode();
-    await nativeDb.setMeta(NEXT_CUSTOMER_CODE_KEY, String(nextCode + 1));
-    return nextCode;
-  } catch (error) {
-    console.error("خطا در دریافت کد مشتری:", error);
-    return CUSTOMER_CODE_START;
-  }
+  await getCustomers();
+  const nextCode = await getStoredNextCustomerCode();
+  await nativeDb.setMeta(NEXT_CUSTOMER_CODE_KEY, String(nextCode + 1));
+  return nextCode;
 }
 
 /** ذخیره کامل لیست مشتری‌ها */

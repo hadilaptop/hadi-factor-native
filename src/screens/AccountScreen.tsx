@@ -98,10 +98,24 @@ export default function AccountScreen({
       return;
     }
 
+    let customerCode = customerToEdit?.customerCode;
+    if (customerCode == null) {
+      try {
+        customerCode = await getNextCustomerCode();
+      } catch (error) {
+        console.error("خطا در دریافت کد مشتری:", error);
+        setAlertModal({
+          show: true,
+          title: "خطا در دریافت اطلاعات",
+          message: "دریافت کد مشتری از پایگاه داده انجام نشد. لطفاً دوباره تلاش کنید.",
+        });
+        return;
+      }
+    }
+
     const customerData = {
       id: customerToEdit ? customerToEdit.id : Date.now(),
-      customerCode:
-        customerToEdit?.customerCode ?? (await getNextCustomerCode()),
+      customerCode,
       name: trimmedName,
       address: address,
       phone: phone,

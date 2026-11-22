@@ -14,6 +14,9 @@ export interface StoredInvoice {
   number: string | number;
   date: string;
   amount: number;
+  discountAmount?: number;
+  taxPercent?: number;
+  taxAmount?: number;
   note?: string;
   items?: InvoiceItem[];
   createdAt?: string;
@@ -35,7 +38,7 @@ export async function getInvoices(): Promise<StoredInvoice[]> {
     return await nativeDb.getAll<StoredInvoice>("invoices");
   } catch (error) {
     console.error("خطا در دریافت فاکتورها:", error);
-    return [];
+    throw error;
   }
 }
 

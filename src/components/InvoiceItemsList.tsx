@@ -21,6 +21,13 @@ type InvoiceItem = {
 type InvoiceItemsListProps = {
   rows: InvoiceItem[];
   grandTotal: number;
+  discountAmount: string;
+  taxPercent: string;
+  discountValue: number;
+  taxAmount: number;
+  finalTotal: number;
+  onChangeDiscount: (value: string) => void;
+  onChangeTaxPercent: (value: string) => void;
   canAddRow: boolean;
   onAddRow: () => void;
   onRemoveRow: (index: number) => void;
@@ -34,12 +41,20 @@ type InvoiceItemsListProps = {
 export default function InvoiceItemsList({
   rows,
   grandTotal,
+  discountAmount,
+  taxPercent,
+  discountValue,
+  taxAmount,
+  finalTotal,
+  onChangeDiscount,
+  onChangeTaxPercent,
   canAddRow,
   onAddRow,
   onRemoveRow,
   onChangeRow,
 }: InvoiceItemsListProps) {
   return (
+    <>
     <LinearGradient
       colors={["#1f5579", "#347dad"]}
       start={{ x: 1, y: 0 }}
@@ -138,19 +153,65 @@ export default function InvoiceItemsList({
         </View>
       ))}
 
+    </LinearGradient>
+    <LinearGradient colors={['#1f5579', '#347dad']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.adjustmentsCard}>
+      <CustomText style={styles.adjustmentsTitle}>تخفیف و مالیات</CustomText>
+      <View style={styles.adjustmentsBox}>
+        <View style={styles.adjustmentInputGroup}>
+          <CustomText style={styles.labelSm}>تخفیف (مبلغ ثابت - ریال)</CustomText>
+          <CustomTextInput
+            style={[styles.input, { textAlign: "center" }]}
+            placeholder="۰"
+            placeholderTextColor="rgba(255,255,255,0.45)"
+            keyboardType="numeric"
+            value={discountAmount}
+            onChangeText={(value: string) =>
+              onChangeDiscount(value.replace(/[^0-9۰-۹]/g, ""))
+            }
+          />
+        </View>
+        <View style={styles.adjustmentInputGroup}>
+          <CustomText style={styles.labelSm}>مالیات بر ارزش افزوده (درصد)</CustomText>
+          <CustomTextInput
+            style={[styles.input, { textAlign: "center" }]}
+            placeholder="مثلاً ۱۰"
+            placeholderTextColor="rgba(255,255,255,0.45)"
+            keyboardType="numeric"
+            value={taxPercent}
+            onChangeText={(value: string) =>
+              onChangeTaxPercent(value.replace(/[^0-9۰-۹]/g, ""))
+            }
+          />
+        </View>
+      </View>
+
       <View style={styles.totalBox}>
-        <CustomText style={styles.totalTitle}>مبلغ کل فاکتور:</CustomText>
+        <View style={styles.summaryLine}>
+          <CustomText style={styles.totalTitle}>جمع کل اقلام:</CustomText>
+          <CustomText style={styles.summaryAmount}>{formatNumber(grandTotal)} ریال</CustomText>
+        </View>
+        <View style={styles.summaryLine}>
+          <CustomText style={styles.totalTitle}>تخفیف:</CustomText>
+          <CustomText style={styles.summaryAmount}>- {formatNumber(discountValue)} ریال</CustomText>
+        </View>
+        <View style={styles.summaryLine}>
+          <CustomText style={styles.totalTitle}>مالیات ({toPersianDigits(taxPercent || "۰")}%):</CustomText>
+          <CustomText style={styles.summaryAmount}>+ {formatNumber(taxAmount)} ریال</CustomText>
+        </View>
+        <View style={styles.summaryDivider} />
+        <CustomText style={styles.totalTitle}>مبلغ نهایی قابل پرداخت:</CustomText>
         <CustomText style={styles.totalAmount}>
-          {formatNumber(grandTotal)}{" "}
+          {formatNumber(finalTotal)}{" "}
           <CustomText style={styles.currencyText}>ریال</CustomText>
         </CustomText>
       </View>
       <View style={styles.wordsBox}>
         <CustomText style={styles.wordsText}>
-          {convertNumberToPersianWords(grandTotal)}
+          {convertNumberToPersianWords(finalTotal)}
         </CustomText>
       </View>
     </LinearGradient>
+    </>
   );
 }
 
@@ -166,6 +227,27 @@ const styles = StyleSheet.create({
     shadowRadius: 15,
     borderWidth: 1,
     borderColor: "#a2c8e2",
+  },
+  adjustmentsCard: {
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 15,
+    elevation: 4,
+    shadowColor: "#22628e",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    borderWidth: 1,
+    borderColor: "#a2c8e2",
+  },
+  adjustmentsTitle: {
+    color: "#fff",
+    fontSize: 16,
+    textAlign: "right",
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.2)",
   },
   sectionTitle: {
     color: "#fff",
@@ -254,6 +336,31 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.25)",
+  },
+  adjustmentsBox: {
+    marginTop: 14,
+    gap: 10,
+  },
+  adjustmentInputGroup: {
+    width: "100%",
+  },
+  summaryLine: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+    gap: 8,
+  },
+  summaryAmount: {
+    color: "#fff",
+    fontSize: 15,
+    textAlign: "left",
+    flexShrink: 1,
+  },
+  summaryDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.35)",
+    marginVertical: 6,
   },
   totalBox: {
     marginTop: 10,
