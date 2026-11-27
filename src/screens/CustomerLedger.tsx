@@ -23,10 +23,7 @@ import ActionDropdown from "../components/ActionDropdown";
 import PaymentComponent from "../components/PaymentComponent";
 import InvoiceComponent from "../components/InvoiceComponent";
 import ProformaComponent from "../components/ProformaComponent";
-import {
-  toPersianDigits,
-  getCustomerCode,
-} from "../utils/invoiceHelpers";
+import { toPersianDigits, getCustomerCode } from "../utils/invoiceHelpers";
 import { Customer } from "../storage/customerStorage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -72,7 +69,9 @@ export default function CustomerLedgerScreen({
   useEffect(() => {
     const loadAllFilters = async () => {
       try {
-        const savedFilters = await AsyncStorage.getItem("@hadi_factor_customer_ledger_filters");
+        const savedFilters = await AsyncStorage.getItem(
+          "@hadi_factor_customer_ledger_filters",
+        );
         if (savedFilters) {
           const parsedFilters = JSON.parse(savedFilters);
           if (
@@ -106,8 +105,10 @@ export default function CustomerLedgerScreen({
   const [expandedItems, setExpandedItems] = useState<{
     [key: string]: boolean;
   }>({});
-   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuButtonRefs = useRef<Record<string, React.ElementRef<typeof TouchableOpacity> | null>>({});
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuButtonRefs = useRef<
+    Record<string, React.ElementRef<typeof TouchableOpacity> | null>
+  >({});
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 75 });
 
   const insets = useSafeAreaInsets();
@@ -129,8 +130,12 @@ export default function CustomerLedgerScreen({
 
   const tabsScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
 
-  const filterBarSlideAnim = useRef(new Animated.Value(Dimensions.get("window").width)).current;
-  const listSlideAnim = useRef(new Animated.Value(Dimensions.get("window").width)).current;
+  const filterBarSlideAnim = useRef(
+    new Animated.Value(Dimensions.get("window").width),
+  ).current;
+  const listSlideAnim = useRef(
+    new Animated.Value(Dimensions.get("window").width),
+  ).current;
 
   useEffect(() => {
     Animated.timing(filterBarSlideAnim, {
@@ -291,7 +296,7 @@ export default function CustomerLedgerScreen({
     );
   }
 
-return (
+  return (
     <View style={styles.container}>
       {/* Header */}
       <Header
@@ -302,84 +307,92 @@ return (
       />
 
       {/* Filter & Tabs Bar */}
-      <Animated.View style={{ transform: [{ translateX: filterBarSlideAnim }] }}>
-        <LinearGradient colors={["#22628e", "#2f77a7"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.filterBar}>
-        <ScrollView
-          ref={tabsScrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          onContentSizeChange={() => tabsScrollRef.current?.scrollToEnd({ animated: false })}
-          contentContainerStyle={styles.tabsContainer}
+      <Animated.View
+        style={{ transform: [{ translateX: filterBarSlideAnim }] }}
+      >
+        <LinearGradient
+          colors={["#22628e", "#2f77a7"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.filterBar}
         >
+          <ScrollView
+            ref={tabsScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            onContentSizeChange={() =>
+              tabsScrollRef.current?.scrollToEnd({ animated: false })
+            }
+            contentContainerStyle={styles.tabsContainer}
+          >
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === "proformas" && styles.tabBtnActive,
+              ]}
+              onPress={() => {
+                hasInteractedWithLedger.current = true;
+                setActiveTab("proformas");
+                setShowAllFilterMenu(false);
+              }}
+            >
+              <CustomText style={styles.tabText}>پیش فاکتور</CustomText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === "invoices" && styles.tabBtnActive,
+              ]}
+              onPress={() => {
+                hasInteractedWithLedger.current = true;
+                setActiveTab("invoices");
+                setShowAllFilterMenu(false);
+              }}
+            >
+              <CustomText style={styles.tabText}>فاکتور فروش</CustomText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === "payments" && styles.tabBtnActive,
+              ]}
+              onPress={() => {
+                hasInteractedWithLedger.current = true;
+                setActiveTab("payments");
+                setShowAllFilterMenu(false);
+              }}
+            >
+              <CustomText style={styles.tabText}>دریافتی</CustomText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                styles.tabGroup,
+                activeTab === "all" && styles.tabBtnActive,
+              ]}
+              onPress={() => {
+                hasInteractedWithLedger.current = true;
+                setActiveTab("all");
+                setShowAllFilterMenu((prev) => !prev);
+              }}
+            >
+              <Ionicons name="filter-outline" size={16} color="#ffffff" />
+            </TouchableOpacity>
+          </ScrollView>
+
           <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              activeTab === "proformas" && styles.tabBtnActive,
-            ]}
+            style={styles.sortBtn}
             onPress={() => {
               hasInteractedWithLedger.current = true;
-              setActiveTab("proformas");
-              setShowAllFilterMenu(false);
+              setSortOrder(sortOrder === "desc" ? "asc" : "desc");
             }}
           >
-            <CustomText style={styles.tabText}>پیش فاکتور</CustomText>
+            <Ionicons name="swap-vertical" size={22} color="#ffffff" />
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              activeTab === "invoices" && styles.tabBtnActive,
-            ]}
-            onPress={() => {
-              hasInteractedWithLedger.current = true;
-              setActiveTab("invoices");
-              setShowAllFilterMenu(false);
-            }}
-          >
-            <CustomText style={styles.tabText}>فاکتور فروش</CustomText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              activeTab === "payments" && styles.tabBtnActive,
-            ]}
-            onPress={() => {
-              hasInteractedWithLedger.current = true;
-              setActiveTab("payments");
-              setShowAllFilterMenu(false);
-            }}
-          >
-            <CustomText style={styles.tabText}>دریافتی</CustomText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              styles.tabGroup,
-              activeTab === "all" && styles.tabBtnActive,
-            ]}
-            onPress={() => {
-              hasInteractedWithLedger.current = true;
-              setActiveTab("all");
-              setShowAllFilterMenu((prev) => !prev);
-            }}
-          >
-            <Ionicons name="filter-outline" size={16} color="#ffffff" />
-          </TouchableOpacity>
-
-        </ScrollView>
-
-        <TouchableOpacity
-          style={styles.sortBtn}
-          onPress={() => {
-            hasInteractedWithLedger.current = true;
-            setSortOrder(sortOrder === "desc" ? "asc" : "desc");
-          }}
-        >
-          <Ionicons name="swap-vertical" size={22} color="#ffffff" />
-        </TouchableOpacity>
-      </LinearGradient>
+        </LinearGradient>
       </Animated.View>
 
       {/* All Filters Dropdown Menu */}
@@ -390,7 +403,10 @@ return (
         />
       )}
       {showAllFilterMenu && (
-        <LinearGradient colors={["#0d2b43", "#0f4c75"]} style={styles.allFiltersDropdown}>
+        <LinearGradient
+          colors={["#0d2b43", "#0f4c75"]}
+          style={styles.allFiltersDropdown}
+        >
           <TouchableOpacity
             style={[
               styles.filterOption,
@@ -445,21 +461,27 @@ return (
       <Animated.View
         style={{ flex: 1, transform: [{ translateX: listSlideAnim }] }}
       >
-      <FlashList
-        data={filteredTransactions}
-        keyExtractor={(item: any) => `${activeTab}-${item.id}`}
-        extraData={{ activeTab, expandedItems, openMenuId, menuPosition, selectedImage }}
-        removeClippedSubviews={false}
-        style={styles.listContainer}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <CustomText style={styles.emptyText}>
-              هیچ تراکنشی برای این مشتری یافت نشد.
-            </CustomText>
-          </View>
-        }
-        renderItem={({ item, index }: any) => {
+        <FlashList
+          data={filteredTransactions}
+          keyExtractor={(item: any) => `${activeTab}-${item.id}`}
+          extraData={{
+            activeTab,
+            expandedItems,
+            openMenuId,
+            menuPosition,
+            selectedImage,
+          }}
+          removeClippedSubviews={false}
+          style={styles.listContainer}
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <CustomText style={styles.emptyText}>
+                هیچ تراکنشی برای این مشتری یافت نشد.
+              </CustomText>
+            </View>
+          }
+          renderItem={({ item, index }: any) => {
             const isInvoice = item.kind === "invoice";
             const isProforma = isInvoice && item.type === "پیش فاکتور";
             const isPayment = item.kind === "payment";
@@ -475,128 +497,145 @@ return (
                 }
                 exiting={FadeOutUp.duration(160)}
               >
-              <LinearGradient colors={['#22628e', '#2f77a7']} start={index % 3 === 0 ? { x: 0, y: 0 } : index % 3 === 1 ? { x: 1, y: 0 } : { x: 0, y: 1 }} end={index % 3 === 0 ? { x: 1, y: 1 } : index % 3 === 1 ? { x: 0, y: 1 } : { x: 1, y: 0 }} style={[styles.card, isMenuOpen && styles.cardMenuOpen]}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={[styles.cardMainRow, isPayment && styles.cardMainRowPayment]}
-                  onPress={() => toggleExpand(item.id)}
+                <LinearGradient
+                  colors={["#22628e", "#2f77a7"]}
+                  start={
+                    index % 3 === 0
+                      ? { x: 0, y: 0 }
+                      : index % 3 === 1
+                        ? { x: 1, y: 0 }
+                        : { x: 0, y: 1 }
+                  }
+                  end={
+                    index % 3 === 0
+                      ? { x: 1, y: 1 }
+                      : index % 3 === 1
+                        ? { x: 0, y: 1 }
+                        : { x: 1, y: 0 }
+                  }
+                  style={[styles.card, isMenuOpen && styles.cardMenuOpen]}
                 >
-                  <View style={styles.cardContent}>
-                    <View style={styles.dateCol}>
-                      <CustomText style={styles.dateText}>
-                        {toPersianDigits(item.date)}
-                      </CustomText>
-                      {isInvoice && item.number && (
-                        <View
-                          style={[
-                            styles.invNumBadge,
-                            isProforma
-                              ? styles.badgeProforma
-                              : styles.badgeInvoice,
-                          ]}
-                        >
-                          <CustomText style={styles.invNumText}>
-                            {toPersianDigits(item.number)}
-                          </CustomText>
-                        </View>
-                      )}
-                    </View>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[
+                      styles.cardMainRow,
+                      isPayment && styles.cardMainRowPayment,
+                    ]}
+                    onPress={() => toggleExpand(item.id)}
+                  >
+                    <View style={styles.cardContent}>
+                      <View style={styles.dateCol}>
+                        <CustomText style={styles.dateText}>
+                          {toPersianDigits(item.date)}
+                        </CustomText>
+                        {isInvoice && item.number && (
+                          <View
+                            style={[
+                              styles.invNumBadge,
+                              isProforma
+                                ? styles.badgeProforma
+                                : styles.badgeInvoice,
+                            ]}
+                          >
+                            <CustomText style={styles.invNumText}>
+                              {toPersianDigits(item.number)}
+                            </CustomText>
+                          </View>
+                        )}
+                      </View>
 
-                    <View style={[styles.typeCol, isProforma && styles.typeColProforma]}>
                       <View
                         style={[
-                          styles.typeBadge,
-                          isProforma
-                            ? styles.badgeProforma
-                            : isInvoice
-                              ? styles.badgeInvoice
-                              : styles.badgePayment,
+                          styles.typeCol,
+                          isProforma && styles.typeColProforma,
                         ]}
                       >
-                        <CustomText
+                        <View
                           style={[
-                            styles.typeBadgeText,
+                            styles.typeBadge,
                             isProforma
-                              ? styles.badgeProformaText
+                              ? styles.badgeProforma
                               : isInvoice
-                                ? styles.badgeInvoiceText
-                                : styles.badgePaymentText,
-                            isProforma && styles.proformaTypeBadgeText,
+                                ? styles.badgeInvoice
+                                : styles.badgePayment,
                           ]}
                         >
-                          {isProforma
+                          <CustomText
+                            style={[
+                              styles.typeBadgeText,
+                              isProforma
+                                ? styles.badgeProformaText
+                                : isInvoice
+                                  ? styles.badgeInvoiceText
+                                  : styles.badgePaymentText,
+                              isProforma && styles.proformaTypeBadgeText,
+                            ]}
+                          >
+                            {isProforma
                               ? "📋 پیش‌ فاکتور"
-                            : isInvoice
-                              ? "📄 فاکتور فروش"
-                              : `${item.method === "واریز به حساب" ? "🏦" : item.method === "کارت به کارت" || item.method === "کارت‌به‌کارت" ? "💳" : item.method === "چک" ? "🧾" : "💵"} ${item.method || "نقدی"}`}
-                        </CustomText>
-                      </View>
-                      {isProforma && (
-                        <View style={styles.nonBindingTag}>
-                          <CustomText style={styles.nonBindingText}>
-                            غیر مالی
+                              : isInvoice
+                                ? "📄 فاکتور فروش"
+                                : `${item.method === "واریز به حساب" ? "🏦" : item.method === "کارت به کارت" || item.method === "کارت‌به‌کارت" ? "💳" : item.method === "چک" ? "🧾" : "💵"} ${item.method || "نقدی"}`}
                           </CustomText>
                         </View>
-                      )}
+                        {isProforma && (
+                          <View style={styles.nonBindingTag}>
+                            <CustomText style={styles.nonBindingText}>
+                              غیر مالی
+                            </CustomText>
+                          </View>
+                        )}
+                      </View>
                     </View>
-                  </View>
 
-                  {/* Actions Column */}
-                  <View style={styles.actionsCol}>
-                    <TouchableOpacity
-                      style={styles.accordionArrow}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        toggleExpand(item.id);
-                      }}
-                    >
-                      <Ionicons
-                        name={isExpanded ? "chevron-up" : "chevron-down"}
-                        size={18}
-                        color="#cbd5e1"
-                      />
-                    </TouchableOpacity>
+                    {/* Actions Column */}
+                    <View style={styles.actionsCol}>
+                      <TouchableOpacity
+                        style={styles.accordionArrow}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(item.id);
+                        }}
+                      >
+                        <Ionicons
+                          name={isExpanded ? "chevron-up" : "chevron-down"}
+                          size={18}
+                          color="#cbd5e1"
+                        />
+                      </TouchableOpacity>
 
-                    <TouchableOpacity
-                      ref={(node) => { menuButtonRefs.current[item.id] = node; }}
-                      style={styles.menuTrigger}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        if (isMenuOpen) {
-                          setOpenMenuId(null);
-                          return;
-                        }
-                        menuButtonRefs.current[item.id]?.measureInWindow((x: number, y: number, width: number, height: number) => {
-                          const screenHeight = Dimensions.get("window").height;
-                          const screenWidth = Dimensions.get("window").width;
-                          const menuHeight = item.kind === "payment" ? 100 : 150;
-                          const menuWidth = 190;
-                          const spaceBelow = screenHeight - (y + height);
-
-                          const top =
-                            spaceBelow >= menuHeight
-                              ? y + height
-                              : Math.max(8, y - menuHeight);
-
-                          const left = Math.max(
-                            8,
-                            Math.min(x - 128, screenWidth - menuWidth - 8),
+                      <TouchableOpacity
+                        ref={(node) => {
+                          menuButtonRefs.current[item.id] = node;
+                        }}
+                        style={styles.menuTrigger}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          if (isMenuOpen) {
+                            setOpenMenuId(null);
+                            return;
+                          }
+                          menuButtonRefs.current[item.id]?.measureInWindow(
+                            (
+                              x: number,
+                              y: number,
+                              width: number,
+                              height: number,
+                            ) => {
+                              setMenuPosition({ top: y + height - 30, left: Math.max(75, x - 128) });
+                              setOpenMenuId(item.id);
+                            },
                           );
-
-                          setMenuPosition({ top, left });
-                          setOpenMenuId(item.id);
-                        });
-                      }}
-                    >
-                      <Ionicons
-                        name="ellipsis-vertical"
-                        size={20}
-                        color="#cbd5e1"
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                </TouchableOpacity>
+                        }}
+                      >
+                        <Ionicons
+                          name="ellipsis-vertical"
+                          size={20}
+                          color="#cbd5e1"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </TouchableOpacity>
 
                   {/* Action Menu Dropdown */}
                   <ActionDropdown
@@ -605,136 +644,152 @@ return (
                     onClose={() => setOpenMenuId(null)}
                     menuStyle={styles.cardMenu}
                   >
-                      {isPayment ? (
+                    {isPayment ? (
+                      <TouchableOpacity
+                        style={styles.cardMenuItem}
+                        onPress={() => {
+                          setOpenMenuId(null);
+                          const orig = payments.find(
+                            (p) => String(p.id) === String(item.originalId),
+                          );
+                          onOpenPayment?.(orig || item);
+                        }}
+                      >
+                        <Ionicons
+                          name="create-outline"
+                          size={18}
+                          color="#ffffff"
+                        />
+                        <CustomText style={styles.menuText}>
+                          ویرایش دریافتی
+                        </CustomText>
+                      </TouchableOpacity>
+                    ) : (
+                      <>
                         <TouchableOpacity
                           style={styles.cardMenuItem}
                           onPress={() => {
                             setOpenMenuId(null);
-                            const orig = payments.find(
-                              (p) => String(p.id) === String(item.originalId),
+                            const orig = invoices.find(
+                              (i) => String(i.id) === String(item.originalId),
                             );
-                            onOpenPayment?.(orig || item);
+                            onOpenInvoice?.(customer, orig || item, "preview");
+                          }}
+                        >
+                          <Ionicons
+                            name="eye-outline"
+                            size={20}
+                            color="#ffffff"
+                          />
+                          <CustomText style={styles.menuText}>
+                            نمایش فاکتور
+                          </CustomText>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.cardMenuItem}
+                          onPress={() => {
+                            setOpenMenuId(null);
+                            const orig = invoices.find(
+                              (i) => String(i.id) === String(item.originalId),
+                            );
+                            onOpenInvoice?.(customer, orig || item, "form");
                           }}
                         >
                           <Ionicons
                             name="create-outline"
-                            size={18}
+                            size={20}
                             color="#ffffff"
                           />
                           <CustomText style={styles.menuText}>
-                            ویرایش دریافتی
+                            ویرایش فاکتور
                           </CustomText>
                         </TouchableOpacity>
-                      ) : (
-                        <>
-                          <TouchableOpacity
-                            style={styles.cardMenuItem}
-                            onPress={() => {
-                              setOpenMenuId(null);
-                              const orig = invoices.find(
-                                (i) => String(i.id) === String(item.originalId),
-                              );
-                              onOpenInvoice?.(customer, orig || item, "preview");
-                            }}
-                          >
-                            <Ionicons
-                              name="eye-outline"
-                              size={20}
-                              color="#ffffff"
-                            />
-                            <CustomText style={styles.menuText}>
-                              نمایش فاکتور
-                            </CustomText>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={styles.cardMenuItem}
-                            onPress={() => {
-                              setOpenMenuId(null);
-                              const orig = invoices.find(
-                                (i) => String(i.id) === String(item.originalId),
-                              );
-                              onOpenInvoice?.(customer, orig || item, "form");
-                            }}
-                          >
-                            <Ionicons
-                              name="create-outline"
-                              size={20}
-                              color="#ffffff"
-                            />
-                            <CustomText style={styles.menuText}>
-                              ویرایش فاکتور
-                            </CustomText>
-                          </TouchableOpacity>
-                        </>
-                      )}
+                      </>
+                    )}
 
-                      <TouchableOpacity
-                        style={[styles.cardMenuItem, { borderBottomWidth: 0 }]}
-                        onPress={() => {
-                          setOpenMenuId(null);
-                          setDeleteConfirmItem(item);
-                          setAlertModal({
-                            title: "تأیید حذف تراکنش",
-                            message: "آیا از حذف این تراکنش مطمئن هستید؟ این عمل قابل بازگشت نیست.",
-                            confirm: true,
-                            confirmText: "بله، حذف شود",
-                            cancelText: "انصراف",
-                            onConfirm: handleConfirmDelete,
-                          });
-                        }}
+                    <TouchableOpacity
+                      style={[styles.cardMenuItem, { borderBottomWidth: 0 }]}
+                      onPress={() => {
+                        setOpenMenuId(null);
+                        setDeleteConfirmItem(item);
+                        setAlertModal({
+                          title: "تأیید حذف تراکنش",
+                          message:
+                            "آیا از حذف این تراکنش مطمئن هستید؟ این عمل قابل بازگشت نیست.",
+                          confirm: true,
+                          confirmText: "بله، حذف شود",
+                          cancelText: "انصراف",
+                          onConfirm: handleConfirmDelete,
+                        });
+                      }}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={20}
+                        color="#ff5c5c"
+                      />
+                      <CustomText
+                        style={[styles.menuText, { color: "#ff5c5c" }]}
                       >
-                        <Ionicons
-                          name="trash-outline"
-                          size={20}
-                          color="#ff5c5c"
-                        />
-                        <CustomText
-                          style={[styles.menuText, { color: "#ff5c5c" }]}
-                        >
-                         حذف فاکتور
-                        </CustomText>
-                      </TouchableOpacity>
+                        حذف فاکتور
+                      </CustomText>
+                    </TouchableOpacity>
                   </ActionDropdown>
 
+                  {/* Expanded Details */}
+                  {isExpanded && (
+                    <Reanimated.View
+                      entering={FadeInDown.duration(220)}
+                      exiting={FadeOutUp.duration(50)}
+                    >
+                      <View style={styles.expandedBody}>
+                        {isPayment && (
+                          <PaymentComponent item={item} styles={styles} />
+                        )}
+                        {isInvoice && !isProforma && (
+                          <InvoiceComponent item={item} styles={styles} />
+                        )}
+                        {isProforma && (
+                          <ProformaComponent item={item} styles={styles} />
+                        )}
 
-                {/* Expanded Details */}
-                {isExpanded && (
-                  <Reanimated.View
-                    entering={FadeInDown.duration(220)}
-                    exiting={FadeOutUp.duration(50)}
-                  >
-                    <View style={styles.expandedBody}>
-                    {isPayment && <PaymentComponent item={item} styles={styles} />}
-                    {isInvoice && !isProforma && <InvoiceComponent item={item} styles={styles} />}
-                    {isProforma && <ProformaComponent item={item} styles={styles} />}
-
-                    {!!item.attachment && (
-                      <TouchableOpacity
-                        style={styles.attachmentBox}
-                        onPress={() => setSelectedImage(item.attachment)}
-                      >
-                        <Image
-                          source={{ uri: item.attachment }}
-                          style={styles.attachmentImage}
-                        />
-                        <View style={styles.zoomIconOverlay}>
-                          <Ionicons name="search" size={20} color="#ffffff" />
-                        </View>
-                      </TouchableOpacity>
-                    )}
-                    </View>
-                  </Reanimated.View>
-                )}
-              </LinearGradient>
+                        {!!item.attachment && (
+                          <TouchableOpacity
+                            style={styles.attachmentBox}
+                            onPress={() => setSelectedImage(item.attachment)}
+                          >
+                            <Image
+                              source={{ uri: item.attachment }}
+                              style={styles.attachmentImage}
+                            />
+                            <View style={styles.zoomIconOverlay}>
+                              <Ionicons
+                                name="search"
+                                size={20}
+                                color="#ffffff"
+                              />
+                            </View>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </Reanimated.View>
+                  )}
+                </LinearGradient>
               </Reanimated.View>
             );
-        }}
-      />
+          }}
+        />
       </Animated.View>
 
       {/* Floating Statement Circular Button */}
       <Animated.View
-        style={[styles.bottomBar, { bottom: bottomNavHeight + 20, transform: [{ translateX: statementActionsAnim }] }]}
+        style={[
+          styles.bottomBar,
+          {
+            bottom: bottomNavHeight + 20,
+            transform: [{ translateX: statementActionsAnim }],
+          },
+        ]}
       >
         <LinearGradient
           colors={["#3282b8", "#0f4c75"]}
@@ -746,9 +801,25 @@ return (
             accessibilityLabel="نمایش صورت حساب"
           >
             <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-              <Path d="M3 11 L9 5 L13 8 L20 1" stroke="#ffffff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              <Polyline points="15 1 20 1 20 6" stroke="#ffffff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              <Path d="M4 16h4v4H4z M10 12h4v8h-4z M16 8h4v12h-4z" fill="#ffffff" stroke="none" />
+              <Path
+                d="M3 11 L9 5 L13 8 L20 1"
+                stroke="#ffffff"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Polyline
+                points="15 1 20 1 20 6"
+                stroke="#ffffff"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Path
+                d="M4 16h4v4H4z M10 12h4v8h-4z M16 8h4v12h-4z"
+                fill="#ffffff"
+                stroke="none"
+              />
             </Svg>
           </TouchableOpacity>
         </LinearGradient>
@@ -776,6 +847,7 @@ return (
 
       <ExportAlertModal
         visible={!!alertModal}
+        verticalOffset={0}
         title={alertModal?.title ?? ""}
         message={alertModal?.message ?? ""}
         success={alertModal?.success}
@@ -820,7 +892,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.1)",
     borderRadius: 10,
-     paddingVertical: 10,
+    paddingVertical: 10,
   },
   tabBtn: {
     paddingHorizontal: 12,
@@ -944,7 +1016,7 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 14,
     width: 100,
-    height : 32 ,
+    height: 32,
     textAlign: "center",
     backgroundColor: "rgba(255, 255, 255, 0.15)",
     paddingHorizontal: 8,
@@ -976,27 +1048,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   typeBadgeText: {
-
     fontSize: 14,
     flexShrink: 0,
     includeFontPadding: false,
   },
   proformaTypeBadgeText: {
-     textAlign: "center",
+    textAlign: "center",
   },
   badgeInvoice: { backgroundColor: "#e0f2fe" },
-  badgeInvoiceText: { color: "#075985" , textAlign: "center"},
+  badgeInvoiceText: { color: "#075985", textAlign: "center" },
   badgePayment: {
     backgroundColor: "rgba(255, 255, 255, 0.15)",
     borderWidth: 1,
     borderColor: "#52dc45",
   },
-  badgePaymentText: { color: "#ffffff" , textAlign: "center"},
+  badgePaymentText: { color: "#ffffff", textAlign: "center" },
   badgeProforma: { backgroundColor: "#fffcee" },
   badgeProformaText: { color: "#3e3b04" },
   nonBindingTag: {
     width: 132,
-    height : 24,
+    height: 24,
     alignItems: "center",
     backgroundColor: "#fef3c7",
     paddingHorizontal: 6,
@@ -1006,7 +1077,6 @@ const styles = StyleSheet.create({
   nonBindingText: {
     color: "#92400e",
     fontSize: 10,
-
   },
   actionsCol: {
     alignItems: "center",

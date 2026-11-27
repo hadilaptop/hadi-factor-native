@@ -22,8 +22,8 @@ export default function InvoiceComponent({ item, styles }: InvoiceComponentProps
         <CustomText style={[styles.miniCol, { flex: 1, textAlign: "center" }]}>
           تعداد
         </CustomText>
-        <CustomText style={[styles.miniCol, { flex: 1.5, textAlign: "left" }]}>
-          مبلغ (ریال)
+        <CustomText style={[styles.miniCol, { flex: 2, textAlign: "left" }]}>
+          قیمت واحد (ریال)
         </CustomText>
       </View>
       {Array.isArray(item.items) && item.items.length > 0 ? (
@@ -35,7 +35,7 @@ export default function InvoiceComponent({ item, styles }: InvoiceComponentProps
             <CustomText style={[styles.miniCell, { flex: 1, textAlign: "center" }]}>
               {toPersianDigits(typeof it === "object" ? it.quantity : "1")}
             </CustomText>
-            <CustomText style={[styles.miniCell, { flex: 1.5, textAlign: "left" }]}>
+            <CustomText style={[styles.miniCell, { flex: 2, textAlign: "left" }]}>
               {typeof it === "object" && it.unitPrice
                 ? toPersianDigits(formatNumber(it.unitPrice))
                 : "-"}
@@ -49,7 +49,7 @@ export default function InvoiceComponent({ item, styles }: InvoiceComponentProps
       )}
       {discountAmount > 0 && (
         <View style={styles.miniRow}>
-          <CustomText style={[styles.miniCell, { flex: 1}]}>
+          <CustomText style={[styles.miniCell, { flex: 1, color: "#035ddc"  }]}>
           تخفیف :
           </CustomText>
           <CustomText style={[styles.miniCell, { flex: 1, textAlign: "left" }]}>
@@ -59,7 +59,7 @@ export default function InvoiceComponent({ item, styles }: InvoiceComponentProps
       )}
       {(taxPercent > 0 || taxAmount > 0) && (
         <View style={styles.miniRow}>
-          <CustomText style={[styles.miniCell, { flex: 1}]}>
+          <CustomText style={[styles.miniCell, { flex: 1, color: "#035ddc" }]}>
             مالیات ({toPersianDigits(formatNumber(taxPercent))}٪) :
           </CustomText>
           <CustomText style={[styles.miniCell, { flex: 1, textAlign: "left" }]}>

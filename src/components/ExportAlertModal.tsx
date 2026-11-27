@@ -19,6 +19,7 @@ type ExportAlertModalProps = {
   visible: boolean;
   title: string;
   titleFontSize?: number;
+  verticalOffset?: number;
   message: string;
   success?: boolean;
   error?: boolean;
@@ -27,6 +28,8 @@ type ExportAlertModalProps = {
   confirmText?: string;
   cancelText?: string;
   onConfirm?: () => void;
+  onCancel?: () => void;
+  confirmButtonColor?: string;
   onClose: () => void;
 };
 
@@ -34,6 +37,7 @@ export default function ExportAlertModal({
   visible,
   title,
   titleFontSize,
+  verticalOffset = 0,
   message,
   success = false,
   error = false,
@@ -42,10 +46,12 @@ export default function ExportAlertModal({
   confirmText = "تأیید",
   cancelText = "انصراف",
   onConfirm,
+  onCancel,
+  confirmButtonColor,
   onClose,
 }: ExportAlertModalProps) {
   const insets = useSafeAreaInsets();
-  const ALERT_TOP = 200;
+  const ALERT_TOP = 200 + verticalOffset;
   const [modalVisible, setModalVisible] = useState(visible);
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.8)).current;
@@ -154,13 +160,13 @@ export default function ExportAlertModal({
                 <TouchableOpacity
                   activeOpacity={0.8}
                   style={[styles.button, styles.cancelButton]}
-                  onPress={onClose}
+                  onPress={onCancel ?? onClose}
                 >
                   <CustomText style={styles.buttonText}>{cancelText}</CustomText>
                 </TouchableOpacity>
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  style={[styles.button, styles.confirmButton]}
+                  style={[styles.button, styles.confirmButton, confirmButtonColor ? { backgroundColor: confirmButtonColor } : null]}
                   onPress={onConfirm}
                 >
                   <CustomText style={styles.buttonText}>{confirmText}</CustomText>

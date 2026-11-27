@@ -175,7 +175,7 @@ export default function CustomersScreen({
                   <TouchableOpacity
                     style={[
                       styles.actionBtn,
-                      activeDropdown === customer.id && styles.actionBtnActive,
+                      
                     ]}
                     ref={(node) => { actionButtonRefs.current[String(customer.id)] = node; }}
                     onPress={(e) => {
@@ -185,7 +185,7 @@ export default function CustomersScreen({
                         return;
                       }
                       actionButtonRefs.current[String(customer.id)]?.measureInWindow((x, y, width, height) => {
-                        setDropdownPosition({ top: y + height, left: Math.max(75, x - 128) });
+                        setDropdownPosition({ top: y + height - 8, left: Math.max(75, x - 128) });
                         setActiveDropdown(customer.id);
                       });
                     }}

@@ -1,4 +1,6 @@
 import React from "react";
+import CompanySeal from "../components/CompanySeal";
+import { SEAL_TEMPLATES } from "../constants/sealCatalog";
 import { View, Text, StyleSheet, Image, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
@@ -40,9 +42,11 @@ interface InvoicePreviewProps {
   sellerName: string;
   sellerAddress: string;
   sellerPhone: string;
+  sellerLandline: string;
   sellerEconomicCode: string;
   sellerLogo: string | null;
   sellerSeal: string | null;
+  sellerSealTemplateId?: string | null;
   sellerSignature: string | null;
   invoiceNumber: string;
   invoiceDate: string;
@@ -62,7 +66,7 @@ interface InvoicePreviewProps {
   isCapturing?: boolean;
 }
 
-const CARD_WIDTH = 950;
+const CARD_WIDTH = 1100;
 const CARD_MIN_HEIGHT = 1250;
 
 export default function InvoicePreview({
@@ -71,9 +75,11 @@ export default function InvoicePreview({
   sellerName,
   sellerAddress,
   sellerPhone,
+  sellerLandline,
   sellerEconomicCode,
   sellerLogo,
   sellerSeal,
+  sellerSealTemplateId,
   sellerSignature,
   invoiceNumber,
   invoiceDate,
@@ -199,22 +205,32 @@ export default function InvoicePreview({
               ]}
             >
               <View style={[styles.previewHeader, { borderBottomColor: themeColors.secondary }]}>
-                <View style={styles.previewHeaderCenter}>
-                  <Text style={[styles.previewTitle, { color: themeColors.primary }]}>{invoiceType}</Text>
-                  <Text style={styles.previewSubBrand}>{sellerName || "نام شرکت"}</Text>
-                </View>
-                {(sellerLogo || sellerEconomicCode) ? (
-                  <View style={styles.headerLogoEconomicLeft}>
-                    {sellerLogo ? (
-                      <Image source={{ uri: sellerLogo }} style={styles.sellerLogo} />
+                <View style={styles.companyHeaderRow}>
+                  <View style={styles.companyHeaderDetails}>
+                    <View style={styles.companyNameRow}>
+                      {sellerLogo ? (
+                        <Image source={{ uri: sellerLogo }} style={styles.sellerLogo} />
+                      ) : null}
+                      <Text style={[styles.previewSubBrand, { paddingHorizontal: sellerLogo ? 0 : 28 }]}>{sellerName || "نام شرکت"}</Text>
+                    </View>
+                    {sellerAddress ? (
+                      <Text style={[styles.companyHeaderText, styles.companyAddressText]}>آدرس: {sellerAddress}</Text>
                     ) : null}
+                    {(sellerPhone || sellerLandline) ? (
+                      <Text style={styles.companyHeaderText}>
+                        تلفن: {[sellerLandline, sellerPhone].filter(Boolean).map((number) => toPersianDigits(number)).join(" - ")}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.headerLeftInfo}>
+                    <Text style={[styles.previewTitle, { color: themeColors.primary }]}>{invoiceType}</Text>
                     {sellerEconomicCode ? (
                       <Text style={styles.sellerEconomicCodeBadge}>
                         کد اقتصادی: {toPersianDigits(sellerEconomicCode)}
                       </Text>
                     ) : null}
                   </View>
-                ) : null}
+                </View>
               </View>
 
               <View style={[styles.previewMeta, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
@@ -325,21 +341,20 @@ export default function InvoicePreview({
                 <Text style={styles.previewNoteText}>{noteText}</Text>
               </View>
 
-              <View style={[styles.previewFooter, { borderTopColor: themeColors.secondary, backgroundColor: themeColors.light }]}>
-                <View style={[styles.previewDivider, { backgroundColor: themeColors.secondary }]} />
+              <View style={styles.previewFooter}>
                 <View style={styles.footerMainRow}>
-                  <View style={styles.footerCompanyInfo}>
-                    {sellerAddress ? (
-                      <Text style={styles.previewFooterText}>{sellerAddress}</Text>
-                    ) : null}
-                    {sellerPhone ? (
-                      <Text style={styles.previewFooterText}>{toPersianDigits(sellerPhone)}</Text>
-                    ) : null}
-                  </View>
-                  {(sellerSeal || sellerSignature) ? (
+                  <View style={styles.footerCompanyInfo} />
+                  {(sellerSeal || sellerSealTemplateId || sellerSignature) ? (
                     <View style={styles.footerMarks}>
                       {sellerSeal ? (
                         <Image source={{ uri: sellerSeal }} style={styles.footerSealImage} />
+                      ) : sellerSealTemplateId ? (
+                        <CompanySeal
+                          templateId={sellerSealTemplateId}
+                          companyName={sellerName || "نام شرکت"}
+                          size={110}
+                          imageSource={SEAL_TEMPLATES.find((item) => item.id === sellerSealTemplateId)?.source}
+                        />
                       ) : null}
                       {sellerSignature ? (
                         <Image source={{ uri: sellerSignature }} style={styles.footerSignatureImage} />
@@ -385,14 +400,44 @@ const styles = StyleSheet.create({
     flexDirection: "column",
   },
   previewHeader: {
-    minHeight: 85,
     borderBottomWidth: 3,
     borderBottomColor: "#3282b8",
     paddingBottom: 8,
     marginBottom: 16,
-    position: "relative",
+    gap: 8,
+  },
+  companyHeaderRow: {
+    width: "100%",
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+  },
+  companyHeaderDetails: {
+    flex: 1,
+    alignItems: "flex-end",
+    justifyContent: "center",
+    gap: 2,
+  },
+  companyNameRow: {
+    width: "100%",
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "flex-start",
+  },
+  headerLeftInfo: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  companyHeaderText: {
+    fontFamily: "Vazirmatn",
+    fontSize: 16,
+    color: "#1b1f2c",
+    textAlign: "right",
+    paddingRight: 28,
+  },
+  companyAddressText: {
+    width: "80%",
   },
   previewHeaderCenter: {
     width: "100%",
@@ -400,18 +445,15 @@ const styles = StyleSheet.create({
   },
   previewTitle: {
     fontFamily: "Vazirmatn",
-    fontSize: 32,
-    
+    fontSize: 32,  
     color: "#0f4c75",
     textAlign: "center",
   },
   previewSubBrand: {
     fontFamily: "Vazirmatn",
     fontSize: 34,
-    
-    color: "#1b262c",
-    textAlign: "center",
-    marginTop: -10,
+    color: "#0f4c75",
+    textAlign: "right",
   },
   headerLogoEconomicLeft: {
     position: "absolute",
@@ -422,17 +464,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   sellerLogo: {
-    width: 200,
+    width: 105,
     height: 75,
     resizeMode: "contain",
     borderRadius: 6,
   },
   sellerEconomicCodeBadge: {
     fontFamily: "Vazirmatn",
-    fontSize: 14,
-    
-    color: "#0f4c75",
-    backgroundColor: "#eaf6fc",
+    fontSize: 18,
+    color: "#0b3857",
+    backgroundColor: "#d1f0ff",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
@@ -447,7 +488,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingVertical: 5,
     paddingHorizontal: 10,
-    backgroundColor: "#eaf6fc",
+    backgroundColor: "#d1f0ff",
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "#a2c8e2",
@@ -456,7 +497,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(255,255,255,0.6)",
+    backgroundColor: "rgba(252, 254, 255, 0.6)",
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 40,
@@ -705,12 +746,6 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    borderTopWidth: 2,
-    borderTopColor: "#3282b8",
-    backgroundColor: "#f1f8fc",
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
   },
   previewDivider: {
     width: "60%",

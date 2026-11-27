@@ -11,6 +11,7 @@ import {
   Platform,
   ActivityIndicator,
   KeyboardAvoidingView,
+  ScrollView,
 } from "react-native";
 import {
   toPersianDigits,
@@ -32,8 +33,6 @@ import InvoicePreview from "./InvoicePreview";
 import { getInvoices, saveInvoice } from "../storage/invoiceStorage";
 
 import CustomText from "../components/CustomText";
-import CustomerPickerList from "../components/CustomerPickerList";
-import InvoiceItemsList from "../components/InvoiceItemsList";
 import CustomTextInput from "../components/CustomTextInput";
 import JalaliDatePicker from "../components/JalaliDatePicker";
 import * as jalaali from "jalaali-js";
@@ -103,7 +102,7 @@ export default function InvoiceScreen({
   returnScreen = "dashboard",
   customers = [],
 }: any) {
-  const slideAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(width)).current;
   const bottomBarAnim = useRef(new Animated.Value(150)).current;
   const formActionsAnim = useRef(new Animated.Value(-120)).current;
   const previewActionsAnim = useRef(new Animated.Value(-120)).current;
@@ -115,9 +114,6 @@ export default function InvoiceScreen({
     initialMode === "preview" ? "preview" : "form",
   );
   const [isSaving, setIsSaving] = useState(false);
-  const invoiceIdRef = useRef(invoiceToEdit?.id ?? `invoice-${Date.now()}`);
-  const manualCustomerIdRef = useRef(invoiceToEdit?.customerId ?? `manual-${Date.now()}`);
-  const invoiceWasSavedRef = useRef(Boolean(invoiceToEdit?.id));
   const [isCapturing, setIsCapturing] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState<"share" | "save" | null>(
     null,
@@ -131,7 +127,6 @@ export default function InvoiceScreen({
   const invoiceCaptureRef = useRef<React.ComponentRef<typeof View>>(null);
   const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
-  const customerDropdownAnimation = useRef(new Animated.Value(0)).current;
   const customerPickerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [customerPickerPosition, setCustomerPickerPosition] = useState({
     top: 0,
@@ -144,42 +139,16 @@ export default function InvoiceScreen({
       setIsCustomerDropdownOpen(false);
       return;
     }
-
-    const windowSize = Dimensions.get("window");
-    setCustomerPickerPosition({
-      top: Math.max(80, Math.min(260, windowSize.height - 300)),
-      left: 16,
-      width: windowSize.width - 32,
-    });
-    customerDropdownAnimation.setValue(0);
-    setIsCustomerDropdownOpen(true);
-
     customerPickerRef.current?.measureInWindow((x, y, pickerWidth, height) => {
-      if (pickerWidth <= 0) return;
       const screenHeight = Dimensions.get("window").height;
       setCustomerPickerPosition({
         top: Math.min(y + height + insets.top + 4, screenHeight - 270),
         left: x,
         width: pickerWidth,
       });
+      setIsCustomerDropdownOpen(true);
     });
   };
-
-  useEffect(() => {
-    if (!isCustomerDropdownOpen) {
-      customerDropdownAnimation.setValue(0);
-      return;
-    }
-
-    const animation = Animated.timing(customerDropdownAnimation, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    });
-    animation.start();
-
-    return () => animation.stop();
-  }, [isCustomerDropdownOpen, customerDropdownAnimation]);
 
   const PROFORMA_DEFAULT_NOTE =
     "به دلیل نوسانات بازار این پیش فاکتور تا زمان دریافت اسناد مالی قابل تغییر قیمت می‌باشد و فروشنده تضمینی در قبال مبلغ ندارد.";
@@ -221,10 +190,10 @@ export default function InvoiceScreen({
   );
 
   const [rows, setRows] = useState(() => normalizeInvoiceItems(invoiceToEdit?.items));
-  const [discountAmount, setDiscountAmount] = useState(() =>
+  const [discountInput, setDiscountInput] = useState(() =>
     String(invoiceToEdit?.discountAmount ?? ""),
   );
-  const [taxPercent, setTaxPercent] = useState(() =>
+  const [taxPercentInput, setTaxPercentInput] = useState(() =>
     String(invoiceToEdit?.taxPercent ?? ""),
   );
 
@@ -252,18 +221,12 @@ export default function InvoiceScreen({
   const [sellerLogo, setSellerLogo] = useState<string | null>(
     invoiceToEdit?.sellerLogo ?? null,
   );
-  const [sellerSeal, setSellerSeal] = useState<string | null>(
-    invoiceToEdit?.sellerSeal ?? null,
-  );
-  const [sellerSignature, setSellerSignature] = useState<string | null>(
-    invoiceToEdit?.sellerSignature ?? null,
-  );
   const [invoiceTheme, setInvoiceTheme] = useState("blue");
 
   useEffect(() => {
     const loadCompanySettings = async () => {
       try {
-        const [name, phone, address, code, logo, storedTheme, seal, signature] =
+        const [name, phone, address, code, logo, storedTheme] =
           await AsyncStorage.multiGet([
             "companyName",
             "companyPhone",
@@ -271,8 +234,6 @@ export default function InvoiceScreen({
             "companyEconomicCode",
             "companyLogo",
             "invoiceTheme",
-            "companySeal",
-            "companySignature",
           ]);
         if (storedTheme[1]) setInvoiceTheme(storedTheme[1]);
         if (invoiceToEdit?.sellerName === undefined)
@@ -285,10 +246,6 @@ export default function InvoiceScreen({
           setSellerEconomicCode(code[1] || "");
         if (invoiceToEdit?.sellerLogo === undefined)
           setSellerLogo(logo[1] || null);
-        if (invoiceToEdit?.sellerSeal === undefined)
-          setSellerSeal(seal[1] || null);
-        if (invoiceToEdit?.sellerSignature === undefined)
-          setSellerSignature(signature[1] || null);
       } catch (error) {
         console.error("Failed to load company invoice settings.", error);
       }
@@ -357,14 +314,11 @@ export default function InvoiceScreen({
     return acc + q * p;
   }, 0);
 
-  const normalizedDiscount = Math.max(
-    0,
-    Math.min(grandTotal, parseNumber(discountAmount) || 0),
-  );
-  const taxableAmount = Math.max(0, grandTotal - normalizedDiscount);
-  const normalizedTaxPercent = Math.max(0, parseNumber(taxPercent) || 0);
-  const taxAmount = Math.round((taxableAmount * normalizedTaxPercent) / 100);
-  const finalTotal = taxableAmount + taxAmount;
+  const discountAmount = Math.max(0, parseNumber(discountInput) || 0);
+  const taxPercent = Math.max(0, parseNumber(taxPercentInput) || 0);
+  const taxableBase = Math.max(0, grandTotal - discountAmount);
+  const taxAmount = Math.round((taxableBase * taxPercent) / 100);
+  const finalTotal = taxableBase + taxAmount;
 
   const addRow = () => {
     if (rows.length < MAX_ROWS) {
@@ -473,14 +427,14 @@ export default function InvoiceScreen({
     setIsSaving(true);
     try {
       const invoice = {
-        id: invoiceIdRef.current,
-        customerId: selectedCustomerId ?? manualCustomerIdRef.current,
+        id: invoiceToEdit?.id ?? `invoice-${Date.now()}`,
+        customerId: selectedCustomerId ?? `manual-${Date.now()}`,
         type: invoiceType,
         number: invoiceNumber,
         date: invoiceDate,
         amount: finalTotal,
-        discountAmount: normalizedDiscount,
-        taxPercent: normalizedTaxPercent,
+        discountAmount,
+        taxPercent,
         taxAmount,
         note: noteText,
         items: rows,
@@ -494,21 +448,12 @@ export default function InvoiceScreen({
         sellerAddress,
         sellerEconomicCode,
         sellerLogo,
-        sellerSeal,
-        sellerSignature,
       };
 
-      const isUpdate = invoiceWasSavedRef.current;
       const success = await saveInvoice(invoice);
       if (success) {
-        invoiceWasSavedRef.current = true;
         onInvoiceSaved?.(invoice);
-        setExportAlert({
-          visible: true,
-          title: isUpdate ? "به‌روزرسانی موفق" : "ذخیره موفق",
-          message: isUpdate ? "فاکتور به‌روزرسانی شد" : "در حساب مشتری ذخیره شد",
-          success: true,
-        });
+        handleClose();
       }
     } catch (err) {
       console.error("Failed to save invoice:", err);
@@ -558,7 +503,7 @@ export default function InvoiceScreen({
           key={step}
           ref={scrollRef}
           scrollEnabled={step === "form"}
-          style={{ flex: 1 }}
+          style={{ flex: 1, transform: [{ translateX: slideAnim }] }}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -769,27 +714,183 @@ export default function InvoiceScreen({
                 </View>
               </LinearGradient>
 
-              <InvoiceItemsList
-                rows={rows}
-                grandTotal={grandTotal}
-                discountAmount={discountAmount}
-                taxPercent={taxPercent}
-                discountValue={normalizedDiscount}
-                taxAmount={taxAmount}
-                finalTotal={finalTotal}
-                onChangeDiscount={setDiscountAmount}
-                onChangeTaxPercent={setTaxPercent}
-                canAddRow={rows.length < MAX_ROWS}
-                onAddRow={addRow}
-                onRemoveRow={removeRow}
-                onChangeRow={(index, field, value) => {
-                  setRows((currentRows: any[]) =>
-                    currentRows.map((row, rowIndex) =>
-                      rowIndex === index ? { ...row, [field]: value } : row,
-                    ),
-                  );
-                }}
-              />
+              <LinearGradient
+                colors={["#1f5579", "#347dad"]}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.card}
+              >
+                <View style={styles.rowHeader}>
+                  <CustomText style={styles.sectionTitle}>
+                    اقلام و کالاهای فاکتور
+                  </CustomText>
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    onPress={addRow}
+                    disabled={rows.length >= MAX_ROWS}
+                  >
+                    <CustomText style={styles.addButtonText}>
+                      + سطر جدید ({toPersianDigits(rows.length.toString())})
+                    </CustomText>
+                  </TouchableOpacity>
+                </View>
+
+                {rows.map((row: any, index: number) => (
+                  <View key={row.id} style={styles.itemRow}>
+                    <View style={styles.itemRowTop}>
+                      <CustomText style={styles.itemBadge}>
+                        سطر {toPersianDigits((index + 1).toString())}
+                      </CustomText>
+                      {rows.length > 1 && (
+                        <TouchableOpacity
+                          onPress={() => removeRow(index)}
+                          style={styles.deleteBtn}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={16}
+                            color="#ffffff"
+                          />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    <CustomText style={styles.labelSm}>
+                      شرح کالا / خدمات
+                    </CustomText>
+                    <CustomTextInput
+                      style={[styles.input, { marginBottom: 8 }]}
+                      placeholderTextColor="rgba(255,255,255,0.45)"
+                      placeholder="محصول جدید"
+                      value={row.desc}
+                      onChangeText={(text: string) => {
+                        const newRows = [...rows];
+                        newRows[index].desc = text;
+                        setRows(newRows);
+                      }}
+                    />
+
+                    <View style={styles.rowInputGroup}>
+                      <View style={{ flex: 1 }}>
+                        <CustomText style={styles.labelSm}>تعداد</CustomText>
+                        <CustomTextInput
+                          style={[styles.input, { textAlign: "center" }]}
+                          placeholderTextColor="rgba(255,255,255,0.45)"
+                          placeholder="0"
+                          keyboardType="numeric"
+                          value={row.quantity ? formatNumber(row.quantity) : ""}
+                          onChangeText={(text: string) => {
+                            const cleaned = text.replace(/[,،]/g, "").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^0-9]/g, "");
+                            const newRows = [...rows];
+                            newRows[index].quantity = cleaned;
+                            setRows(newRows);
+                          }}
+                        />
+                      </View>
+                      <View style={{ flex: 2 }}>
+                        <CustomText style={styles.labelSm}>
+                          قیمت واحد (ریال)
+                        </CustomText>
+                        <CustomTextInput
+                          style={[styles.input, { textAlign: "left" }]}
+                          placeholderTextColor="rgba(255,255,255,0.45)"
+                          placeholder="۰"
+                          keyboardType="numeric"
+                          value={
+                            row.unitPrice ? formatNumber(row.unitPrice) : ""
+                          }
+                          onChangeText={(text: string) => {
+                            const cleaned = text.replace(/[^0-9۰-۹]/g, "");
+                            const newRows = [...rows];
+                            newRows[index].unitPrice = cleaned;
+                            setRows(newRows);
+                          }}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.itemTotalBox}>
+                      <CustomText style={styles.labelSm}>
+                        جمع:{" "}
+                        {formatNumber(
+                          (parseNumber(row.quantity) || 1) *
+                            (parseNumber(row.unitPrice) || 0),
+                        )}{" "}
+                        ریال
+                      </CustomText>
+                    </View>
+                  </View>
+                ))}
+
+              </LinearGradient>
+
+              <LinearGradient
+                colors={["#1f5579", "#347dad"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.card}
+              >
+                <CustomText style={styles.sectionTitle}>
+                  تخفیف و مالیات
+                </CustomText>
+                <View style={styles.inputGroup}>
+                  <CustomText style={styles.label}>تخفیف (ریال)</CustomText>
+                  <CustomTextInput
+                    style={styles.input}
+                    placeholder="۰"
+                    placeholderTextColor="rgba(255,255,255,0.45)"
+                    keyboardType="numeric"
+                    value={discountInput ? formatNumber(discountInput) : ""}
+                    onChangeText={(text: string) =>
+                      setDiscountInput(text.replace(/[,،]/g, "").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^0-9]/g, ""))
+                    }
+                  />
+                </View>
+                <View style={styles.taxFieldsRow}>
+                  <View style={styles.taxPercentGroup}>
+                    <CustomText style={styles.label}>مالیات ٪</CustomText>
+                    <CustomTextInput
+                      style={styles.input}
+                      placeholder="۰"
+                      placeholderTextColor="rgba(255,255,255,0.45)"
+                      keyboardType="numeric"
+                      value={taxPercentInput}
+                      onChangeText={(text: string) =>
+                        setTaxPercentInput(text.replace(/[^0-9۰-۹]/g, ""))
+                      }
+                    />
+                  </View>
+                  <View style={styles.taxAmountGroup}>
+                    <CustomText style={styles.label}>مبلغ مالیات (ریال)</CustomText>
+                    <View style={[styles.input, styles.calculatedTaxField]}>
+                      <CustomText style={styles.calculatedTaxText}>
+                        {formatNumber(taxAmount)}
+                      </CustomText>
+                    </View>
+                  </View>
+                </View>
+              </LinearGradient>
+
+              <LinearGradient
+                colors={["#1f5579", "#347dad"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.card}
+              >
+                <CustomText style={styles.sectionTitle}>
+                  مبلغ کل فاکتور
+                </CustomText>
+                <View style={styles.totalBox}>
+                  <CustomText style={styles.totalAmount}>
+                    {formatNumber(finalTotal)}{" "}
+                    <CustomText style={styles.currencyText}>ریال</CustomText>
+                  </CustomText>
+                </View>
+                <View style={styles.wordsBox}>
+                  <CustomText style={styles.wordsText}>
+                    {convertNumberToPersianWords(finalTotal)}
+                  </CustomText>
+                </View>
+              </LinearGradient>
 
               <LinearGradient
                 colors={["#1f5579", "#347dad"]}
@@ -827,10 +928,12 @@ export default function InvoiceScreen({
               sellerName={sellerName}
               sellerAddress={sellerAddress}
               sellerPhone={sellerPhone}
+              sellerLandline={invoiceToEdit?.sellerLandline ?? String()}
               sellerEconomicCode={sellerEconomicCode}
               sellerLogo={sellerLogo}
-              sellerSeal={sellerSeal}
-              sellerSignature={sellerSignature}
+              sellerSeal={invoiceToEdit?.sellerSeal ?? null}
+              sellerSealTemplateId={invoiceToEdit?.sellerSealTemplateId ?? null}
+              sellerSignature={invoiceToEdit?.sellerSignature ?? null}
               invoiceNumber={invoiceNumber}
               invoiceDate={invoiceDate}
               buyerName={buyerName}
@@ -839,8 +942,8 @@ export default function InvoiceScreen({
               buyerAddress={buyerAddress}
               rows={rows}
               grandTotal={grandTotal}
-              discountAmount={normalizedDiscount}
-              taxPercent={normalizedTaxPercent}
+              discountAmount={discountAmount}
+              taxPercent={taxPercent}
               taxAmount={taxAmount}
               finalTotal={finalTotal}
               amountInWords={convertNumberToPersianWords(finalTotal)}
@@ -1104,20 +1207,13 @@ export default function InvoiceScreen({
             style={StyleSheet.absoluteFill}
             onPress={() => setIsCustomerDropdownOpen(false)}
           />
-          <Animated.View
+          <View
             style={[
               styles.dropdownModalContent,
               {
                 top: customerPickerPosition.top,
                 left: customerPickerPosition.left,
                 width: customerPickerPosition.width,
-                opacity: customerDropdownAnimation,
-                transform: [{
-                  translateY: customerDropdownAnimation.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-8, 0],
-                  }),
-                }],
               },
             ]}
           >
@@ -1127,21 +1223,58 @@ export default function InvoiceScreen({
               end={{ x: 0, y: 1 }}
               style={styles.dropdownList}
             >
-              <CustomerPickerList
-                customers={customers}
-                selectedCustomerId={selectedCustomerId}
-                allowEmptyOption
-                emptyOptionLabel="مشتری جدید"
-                onSelect={(customerId) => {
-                  handleCustomerSelect(
-                    customerId != null ? String(customerId) : null,
+              <ScrollView
+                style={styles.dropdownScroll}
+                showsVerticalScrollIndicator
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="always"
+              >
+                {[
+                  { label: " مشتری جدید ", value: null, customerCode: null },
+                  ...customers.map((c: any) => ({
+                    label: c.name,
+                    customerCode: c.customerCode,
+                    value: c.id,
+                  })),
+                ].map((opt: any, index: number) => {
+                  const isSelected =
+                    String(opt.value ?? "") ===
+                    String(selectedCustomerId ?? "");
+                  return (
+                    <TouchableOpacity
+                      key={String(opt.value ?? `new-${index}`)}
+                      style={[
+                        styles.dropdownItem,
+                        isSelected && styles.dropdownItemSelected,
+                      ]}
+                      onPress={() => {
+                        handleCustomerSelect(
+                          opt.value != null ? String(opt.value) : null,
+                        );
+                        setIsCustomerDropdownOpen(false);
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <CustomText
+                        style={styles.dropdownItemText}
+                        numberOfLines={2}
+                      >
+                        {opt.label}
+                      </CustomText>
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={18} color="#fff" />
+                      )}
+                      {opt.customerCode != null && (
+                        <CustomText style={styles.dropdownCodeText}>
+                          {toPersianDigits(String(opt.customerCode))}
+                        </CustomText>
+                      )}
+                    </TouchableOpacity>
                   );
-                  setIsCustomerDropdownOpen(false);
-                }}
-                codeFontSize={13}
-              />
+                })}
+              </ScrollView>
             </LinearGradient>
-          </Animated.View>
+          </View>
         </View>
       </Modal>
       <JalaliDatePicker
@@ -1294,6 +1427,41 @@ const styles = StyleSheet.create({
     maxHeight: 260,
     overflow: "hidden",
   },
+  dropdownScroll: {
+    height: 234,
+    maxHeight: 234,
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  dropdownItem: {
+    minHeight: 44,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#a2c8e2",
+    marginBottom: 4,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dropdownItemSelected: {
+    backgroundColor: "#10b981",
+    borderColor: "#10b981",
+  },
+  dropdownItemText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "600",
+    textAlign: "right",
+    flex: 1,
+  },
+  dropdownCodeText: {
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "600",
+    marginLeft: 8,
+  },
   rowHeader: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
@@ -1356,11 +1524,40 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.25)",
   },
+  taxFieldsRow: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  taxPercentGroup: {
+    flex: 0.3,
+    paddingVertical: 6,
+  },
+  taxAmountGroup: {
+    flex: 0.7,
+    paddingVertical: 6,
+  },
+  calculatedTaxField: {
+    justifyContent: "center",
+    minHeight: 42,
+  },
+  calculatedTaxText: {
+    color: "#fff",
+    fontSize: 15,
+    textAlign: "left",
+  },
+  adjustmentSign: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "700",
+    minWidth: 18,
+    textAlign: "center",
+  },
   totalBox: {
     marginTop: 10,
-    padding: 16,
+    padding: 10,
     backgroundColor: "rgba(13,43,67,0.5)",
-    borderRadius: 16,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "#a2c8e2",
   },
@@ -1372,8 +1569,9 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     color: "#fff",
-    fontSize: 22,
-    textAlign: "left",
+    fontSize: 18,
+    textAlign: "center",
+    
   },
   currencyText: {
     fontSize: 15,
@@ -1383,7 +1581,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     backgroundColor: "rgba(255,255,255,0.1)",
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
     alignItems: "center",

@@ -3,6 +3,7 @@ import {
   View,
   TouchableOpacity,
   Pressable,
+  Image,
   Animated,
   StyleSheet,
   Platform,
@@ -11,6 +12,9 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ImageUpload from "../components/ImageUpload";
+import CompanySeal from "../components/CompanySeal";
+import { SEAL_TEMPLATES } from "../constants/sealCatalog";
+import * as ImagePicker from "expo-image-picker";
 import Header from "../components/Header";
 import ExportAlertModal from "../components/ExportAlertModal";
 import AnimatedScrollWrapper from "../components/AnimatedScrollWrapper";
@@ -51,11 +55,14 @@ export default function SettingsScreen({
   const [companyName, setCompanyName] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
   const [companyPhone, setCompanyPhone] = useState("");
+  const [companyLandline, setCompanyLandline] = useState("");
   const [economicCode, setEconomicCode] = useState("");
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [sealPreview, setSealPreview] = useState<string | null>(null);
+  const [selectedSealTemplate, setSelectedSealTemplate] = useState<string | null>(null);
   const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
-  const [pendingConfirmAction, setPendingConfirmAction] = useState<"reset" | null>(null);
+  const [showSealTemplates, setShowSealTemplates] = useState(false);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<"reset" | "sealTemplates" | null>(null);
   const [exportAlertModal, setExportAlertModal] = useState<{
     show: boolean;
     title: string;
@@ -72,6 +79,40 @@ export default function SettingsScreen({
     message: "",
   });
 
+  const handleSealGalleryPick = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setExportAlertModal({ show: true, title: "خطا", message: "برای انتخاب تصویر، دسترسی به گالری تصاویر را فعال کنید.", error: true });
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: false,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      setSealPreview(result.assets[0].uri);
+      setSelectedSealTemplate(null);
+    } catch {
+      setExportAlertModal({ show: true, title: "خطا", message: "انتخاب تصویر انجام نشد. لطفاً دوباره تلاش کنید.", error: true });
+    }
+  };
+
+  const handleSealPress = () => {
+    setPendingConfirmAction("sealTemplates");
+    setExportAlertModal({
+      show: true,
+      title: "انتخاب مهر",
+      message: "روش انتخاب مهر را مشخص کنید",
+      confirm: true,
+      confirmText: "انتخاب مهر آماده",
+      cancelText: "انتخاب از گالری",
+    });
+  };
+
   const loadSettings = async () => {
     try {
       const storedSettings = new Map(
@@ -80,9 +121,11 @@ export default function SettingsScreen({
           "companyName",
           "companyAddress",
           "companyPhone",
+          "companyLandline",
           "companyEconomicCode",
           "companyLogo",
           "companySeal",
+          "companySealTemplate",
           "companySignature",
         ]),
       );
@@ -91,9 +134,11 @@ export default function SettingsScreen({
       setCompanyName(storedSettings.get("companyName") ?? "");
       setCompanyAddress(storedSettings.get("companyAddress") ?? "");
       setCompanyPhone(storedSettings.get("companyPhone") ?? "");
+      setCompanyLandline(storedSettings.get("companyLandline") ?? "");
       setEconomicCode(storedSettings.get("companyEconomicCode") ?? "");
       setLogoPreview(storedSettings.get("companyLogo") ?? null);
       setSealPreview(storedSettings.get("companySeal") ?? null);
+      setSelectedSealTemplate(storedSettings.get("companySealTemplate") ?? null);
       setSignaturePreview(storedSettings.get("companySignature") ?? null);
     } catch (e) {
       console.error("Failed to load settings.");
@@ -112,12 +157,14 @@ export default function SettingsScreen({
       await AsyncStorage.setItem("companyName", companyName.trim());
       await AsyncStorage.setItem("companyAddress", companyAddress.trim());
       await AsyncStorage.setItem("companyPhone", companyPhone.trim());
+      await AsyncStorage.setItem("companyLandline", companyLandline.trim());
       await AsyncStorage.setItem("companyEconomicCode", economicCode.trim());
       if (logoPreview) {
         const savedLogo = await nativeDb.persistImage(logoPreview);
         await AsyncStorage.setItem("companyLogo", savedLogo ?? "");
         setLogoPreview(savedLogo ?? null);
       } else await AsyncStorage.removeItem("companyLogo");
+      await AsyncStorage.setItem("companySealTemplate", selectedSealTemplate ?? "");
       if (sealPreview) {
         const savedSeal = await nativeDb.persistImage(sealPreview);
         await AsyncStorage.setItem("companySeal", savedSeal ?? "");
@@ -166,9 +213,11 @@ export default function SettingsScreen({
     setCompanyName("");
     setCompanyAddress("");
     setCompanyPhone("");
+    setCompanyLandline("");
     setEconomicCode("");
     setLogoPreview(null);
     setSealPreview(null);
+    setSelectedSealTemplate(null);
     setSignaturePreview(null);
     try {
       await AsyncStorage.multiRemove([
@@ -176,9 +225,11 @@ export default function SettingsScreen({
         "companyName",
         "companyAddress",
         "companyPhone",
+        "companyLandline",
         "companyEconomicCode",
         "companyLogo",
         "companySeal",
+        "companySealTemplate",
         "companySignature",
       ]);
     } catch {
@@ -282,6 +333,20 @@ export default function SettingsScreen({
             </View>
 
             <View style={styles.inputGroup}>
+              <CustomText style={styles.label}>شماره ثابت :</CustomText>
+              <CustomTextInput
+                style={styles.input}
+                placeholder="۰۲۱..."
+                placeholderTextColor="rgba(255,255,255,0.4)"
+                keyboardType="phone-pad"
+                value={companyLandline}
+                onChangeText={(text: string) =>
+                  setCompanyLandline(toPersianDigits(text))
+                }
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
               <CustomText style={styles.label}>کد اقتصادی :</CustomText>
               <CustomTextInput
                 style={styles.input}
@@ -316,26 +381,32 @@ export default function SettingsScreen({
                 removeButtonStyle={styles.imageRemoveButton}
                 removeTextStyle={styles.imageRemoveText}
               />
-              <ImageUpload
-                wrapperStyle={styles.imageUploadItem}
-                label="مهر"
-                labelStyle={styles.imageUploadLabel}
-                value={sealPreview}
-                onChange={setSealPreview}
-                onError={(message) =>
-                  setExportAlertModal({ show: true, title: "خطا", message })
-                }
-                imageWidth={76}
-                imageHeight={76}
-                uploadText="انتخاب"
-                removeText="حذف"
-                uploadButtonStyle={styles.imageUploadButton}
-                uploadTextStyle={styles.imageUploadText}
-                previewBoxStyle={styles.imagePreviewBox}
-                imageStyle={styles.imagePreview}
-                removeButtonStyle={styles.imageRemoveButton}
-                removeTextStyle={styles.imageRemoveText}
-              />
+              <View style={styles.imageUploadItem}>
+                <CustomText style={styles.imageUploadLabel}>مهر</CustomText>
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSealPress} style={styles.imageUploadButton}>
+                  {sealPreview ? (
+                    <Image source={{ uri: sealPreview }} style={styles.imagePreview} resizeMode="contain" />
+                  ) : selectedSealTemplate ? (
+                    <CompanySeal
+                      templateId={selectedSealTemplate}
+                      companyName={companyName.trim() || "نام شرکت"}
+                      size={70}
+                      imageSource={SEAL_TEMPLATES.find((item) => item.id === selectedSealTemplate)?.source}
+                    />
+                  ) : (
+                    <CustomText style={styles.imageUploadText}>انتخاب</CustomText>
+                  )}
+                </TouchableOpacity>
+                {(sealPreview || selectedSealTemplate) ? (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.imageRemoveButton}
+                    onPress={() => { setSealPreview(null); setSelectedSealTemplate(null); }}
+                  >
+                    <CustomText style={styles.imageRemoveText}>حذف</CustomText>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
               <ImageUpload
                 wrapperStyle={styles.imageUploadItem}
                 label="امضای مدیر"
@@ -374,6 +445,39 @@ export default function SettingsScreen({
           </LinearGradient>
         </AnimatedScrollWrapper>
 
+        {showSealTemplates ? (
+          <View style={styles.sealPickerOverlay}>
+            <Pressable style={styles.sealPickerBackdrop} onPress={() => setShowSealTemplates(false)} />
+            <View style={styles.sealPickerDialog}>
+              <CustomText style={styles.sealPickerTitle}>انتخاب مهر آماده</CustomText>
+              <View style={styles.sealTemplatesGrid}>
+                {SEAL_TEMPLATES.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setSelectedSealTemplate(item.id);
+                      setSealPreview(null);
+                      setShowSealTemplates(false);
+                    }}
+                    style={[
+                      styles.sealTemplateOption,
+                      selectedSealTemplate === item.id && styles.sealTemplateOptionActive,
+                    ]}
+                  >
+                    <CompanySeal templateId={item.id} companyName={companyName.trim() || "نام شرکت"} size={88} imageSource={item.source} />
+                    <CustomText style={styles.sealTemplateTitle}>{item.title}</CustomText>
+                    {selectedSealTemplate === item.id ? <CustomText style={styles.sealTemplateSelected}>انتخاب شده</CustomText> : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TouchableOpacity style={styles.sealPickerCancel} onPress={() => setShowSealTemplates(false)}>
+                <CustomText style={styles.imageUploadText}>انصراف</CustomText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
         <ExportAlertModal
           visible={exportAlertModal.show}
           title={exportAlertModal.title}
@@ -384,7 +488,23 @@ export default function SettingsScreen({
           confirm={exportAlertModal.confirm}
           confirmText={exportAlertModal.confirmText}
           cancelText={exportAlertModal.cancelText}
-          onConfirm={confirmReset}
+          onConfirm={() => {
+            if (pendingConfirmAction === "reset") {
+              void confirmReset();
+            } else if (pendingConfirmAction === "sealTemplates") {
+              setPendingConfirmAction(null);
+              setExportAlertModal({ show: false, title: "", message: "" });
+              setShowSealTemplates(true);
+            }
+          }}
+          onCancel={() => {
+            const action = pendingConfirmAction;
+            setPendingConfirmAction(null);
+            setExportAlertModal({ show: false, title: "", message: "" });
+            if (action === "sealTemplates") {
+              void handleSealGalleryPick();
+            }
+          }}
           onClose={() => {
             setPendingConfirmAction(null);
             setExportAlertModal({ show: false, title: "", message: "" });
@@ -492,6 +612,76 @@ const styles = StyleSheet.create({
   themeBtnActive: {
     borderColor: "#ffffff",
     transform: [{ scale: 1.08 }],
+  },
+  sealPickerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 20,
+    elevation: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 22,
+  },
+  sealPickerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.65)",
+  },
+  sealPickerDialog: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: 18,
+    padding: 16,
+    backgroundColor: "#0f4c75",
+    borderWidth: 1,
+    borderColor: "#a2c8e2",
+  },
+  sealPickerTitle: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 14,
+  },
+  sealPickerCancel: {
+    alignSelf: "center",
+    marginTop: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 24,
+    borderRadius: 9,
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  sealTemplatesGrid: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  sealTemplateOption: {
+    width: "47%",
+    minHeight: 142,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.28)",
+    backgroundColor: "rgba(255,255,255,0.07)",
+    gap: 4,
+  },
+  sealTemplateOptionActive: {
+    borderWidth: 2,
+    borderColor: "#ffffff",
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  sealTemplateTitle: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  sealTemplateSelected: {
+    color: "#d1fae5",
+    fontSize: 10,
   },
   imageUploadsRow: {
     flexDirection: "row-reverse",
@@ -623,7 +813,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.15)",
   },
   btnSave: {
-    flex: 1.5,
+    flex: 1,
     backgroundColor: "#10b981",
     borderRadius: 10,
     paddingVertical: 8,

@@ -31,7 +31,7 @@ import {
 } from "../utils/invoiceHelpers";
 import { Customer } from "../storage/customerStorage";
 
-const STATEMENT_CARD_WIDTH = 950;
+const STATEMENT_CARD_WIDTH = 1100;
 
 // محاسبه امن جمع هر ردیف فاکتور (پشتیبانی از ارقام فارسی و کلیدهای مختلف)
 const getItemQuantity = (it: any): number => {
@@ -227,8 +227,7 @@ export default function CustomerFullStatement({
     [invoices, customer?.id],
   );
 
-  const { statementTransactions, startBalance, endBalance, isFiltered } =
-    useMemo(() => {
+  const { statementTransactions, endBalance, isFiltered } = useMemo(() => {
       const pItems = custPayments.map((p) => ({
         id: `p-${p.id}`,
         originalId: p.id,
@@ -267,63 +266,66 @@ export default function CustomerFullStatement({
           };
         });
 
-      const padDate = (d: string) => {
-        if (!d) return "";
-        const parts = d.split("/");
-        if (parts.length === 3) {
-          return `${parts[0]}/${parts[1].padStart(2, "0")}/${parts[2].padStart(2, "0")}`;
-        }
-        return d;
+      // تاریخ شمسی/انگلیسی را به کلید ثابت YYYY/MM/DD تبدیل می‌کند.
+      const normalizeDateKey = (value: any): string => {
+        if (!value) return "";
+        const english = String(value)
+          .trim()
+          .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+          .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+        const datePart = english.split(/[T\s]/)[0];
+        const parts = datePart.split(/[/-]/);
+        if (parts.length !== 3 || !parts.every((part) => /^\d+$/.test(part))) return "";
+        const [year, month, day] = parts;
+        if (year.length !== 4) return "";
+        return `${year}/${month.padStart(2, "0")}/${day.padStart(2, "0")}`;
       };
 
-      const allChronological = [...pItems, ...iItems].sort((a, b) => {
-        const aDate = padDate(a.date);
-        const bDate = padDate(b.date);
-        if (aDate && bDate && aDate !== bDate)
-          return aDate.localeCompare(bDate);
-        return (a.rawDate || "").localeCompare(b.rawDate || "");
-      });
+      const hasFilter = !!(startDate || endDate);
+      const startKey = normalizeDateKey(startDate);
+      const endKey = normalizeDateKey(endDate);
 
-      const processed = allChronological.reduce((acc: any[], item: any) => {
+      // ابتدا بازه را اعمال می‌کنیم؛ هیچ تراکنش خارج از بازه وارد مانده نمی‌شود.
+      const selected = [...pItems, ...iItems]
+        .filter((item) => {
+          if (!hasFilter) return true;
+          const itemDateKey = normalizeDateKey(item.date);
+          if (!itemDateKey) return false;
+          if (startKey && itemDateKey < startKey) return false;
+          if (endKey && itemDateKey > endKey) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          const aDate = normalizeDateKey(a.date);
+          const bDate = normalizeDateKey(b.date);
+          if (aDate && bDate && aDate !== bDate) return aDate.localeCompare(bDate);
+          if (aDate && !bDate) return -1;
+          if (!aDate && bDate) return 1;
+          return (a.rawDate || "").localeCompare(b.rawDate || "");
+        });
+
+      // مانده از صفر در ابتدای بازه محاسبه می‌شود.
+      const processed = selected.reduce((acc: any[], item: any) => {
         const lastBal = acc.length > 0 ? acc[acc.length - 1].balanceAfter : 0;
-        let newBal = lastBal;
-        if (item.kind === "invoice") newBal += item.amount;
-        else if (item.kind === "payment") newBal -= item.amount;
+        const newBal =
+          item.kind === "invoice"
+            ? lastBal + item.amount
+            : item.kind === "payment"
+              ? lastBal - item.amount
+              : lastBal;
         acc.push({ ...item, balanceAfter: newBal });
         return acc;
       }, []);
 
-      let filtered = processed;
-      let sBalance = 0;
-      const hasFilter = !!(startDate || endDate);
-
-      if (hasFilter) {
-        if (startDate) {
-          const beforeStart = processed.filter((item) => item.date < startDate);
-          sBalance =
-            beforeStart.length > 0
-              ? beforeStart[beforeStart.length - 1].balanceAfter
-              : 0;
-        }
-        filtered = processed.filter((item) => {
-          if (startDate && item.date < startDate) return false;
-          if (endDate && item.date > endDate) return false;
-          return true;
-        });
-      }
-
       const eBalance =
-        filtered.length > 0
-          ? filtered[filtered.length - 1].balanceAfter
-          : sBalance;
+        processed.length > 0
+          ? processed[processed.length - 1].balanceAfter
+          : 0;
 
-      if (sortOrder === "desc") {
-        filtered = [...filtered].reverse();
-      }
+      const displayed = sortOrder === "desc" ? [...processed].reverse() : processed;
 
       return {
-        statementTransactions: filtered,
-        startBalance: sBalance,
+        statementTransactions: displayed,
         endBalance: eBalance,
         isFiltered: hasFilter,
       };
@@ -509,37 +511,6 @@ export default function CustomerFullStatement({
                       </CustomText>   
                     </View>
 
-                    {/* Start Balance Row */}
-                    {isFiltered && startBalance !== 0 && (
-                      <View style={[styles.tableRow, styles.startBalanceRow]}>
-                        <CustomText style={[styles.td, { flex: 1.2 }]}>
-                          -
-                        </CustomText>
-                        <CustomText style={[styles.td, { flex: 2.2, textAlign: "right", paddingRight: 20 }]}>
-                          مانده از قبل
-                        </CustomText>
-                        <CustomText
-                          style={[styles.td, { flex: 1.5 }]}
-                        ></CustomText>
-                        <CustomText
-                          style={[styles.td, { flex: 1.5 }]}
-                        ></CustomText>
-                        <CustomText
-                          style={[
-                            styles.td,
-                            { flex: 1.6, textAlign: "right" },
-                            startBalance > 0
-                              ? styles.textDebt
-                              : styles.textCredit,
-                          ]}
-                        >
-                          {toPersianDigits(
-                            formatNumber(Math.abs(startBalance)),
-                          )}
-                        </CustomText>
-                      </View>
-                    )}
-
                     {/* Transaction Rows */}
                     {statementTransactions.map((item: any, index: number) => (
                       <React.Fragment key={item.id}>
@@ -656,7 +627,7 @@ export default function CustomerFullStatement({
                                 <CustomText
                                   style={[
                                     styles.expTh,
-                                    { flex: 1.2, textAlign: "left" },
+                                    { flex: 1.2, textAlign: "left" ,paddingLeft: 10,},
                                   ]}
                                 >
                                   فی
@@ -719,12 +690,12 @@ export default function CustomerFullStatement({
                                 </View>
                                 <View style={{ flexDirection: "row-reverse", alignItems: "center", paddingVertical: 3 }}>
                                   <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20 }]}>مالیات ({toPersianDigits(item.taxPercent)}٪)</CustomText>
-                                  <CustomText style={[styles.expTd, { flex: 1.3, textAlign: "left" }]}>{formatCellNumber(item.taxAmount)}</CustomText>
+                                  <CustomText style={[styles.expTd, { flex: 3, textAlign: "left" }]}>{formatCellNumber(item.taxAmount)}</CustomText>
                                 </View>
                               </View>
                               <View style={{ flexDirection: "row-reverse", alignItems: "center", width: "50%", marginTop: 0, paddingTop: 3, borderTopWidth: 1, borderColor: '#28303b' }}>
-                                <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20, fontWeight: "bold", color: "#1e3a8a" }]}>مبلغ نهایی فاکتور</CustomText>
-                                <CustomText style={[styles.expTd, { flex: 1.3, textAlign: "left", fontWeight: "bold", color: "#1e3a8a" }]}>{formatCellNumber(item.amount)}</CustomText>
+                                <CustomText style={[styles.expTd, { flex: 3, textAlign: "right", paddingRight: 20,fontSize: 18, fontWeight: "bold", color: "#1e3a8a" }]}>مبلغ نهایی فاکتور</CustomText>
+                                <CustomText style={[styles.expTd, { flex: 3, textAlign: "left",fontSize: 18, fontWeight: "bold", color: "#1e3a8a" }]}>{formatCellNumber(item.amount)}</CustomText>
                               </View>
                             </View>
                           )}
@@ -1121,9 +1092,6 @@ const styles = StyleSheet.create({
   },
   alternateTableRow: {
     backgroundColor: "#eef6fc",
-  },
-  startBalanceRow: {
-    backgroundColor: "#fffbeb",
   },
   settlementRow: {
     backgroundColor: "#d1fae5",

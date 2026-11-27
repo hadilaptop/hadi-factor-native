@@ -1,5 +1,12 @@
-import React, { ReactNode } from "react";
-import { Modal, Pressable, View, StyleSheet, ViewStyle } from "react-native";
+import React, { ReactNode, useEffect, useRef } from "react";
+import {
+  Modal,
+  Pressable,
+  View,
+  Animated,
+  StyleSheet,
+  ViewStyle,
+} from "react-native";
 
 type ActionDropdownProps = {
   visible: boolean;
@@ -16,6 +23,43 @@ export default function ActionDropdown({
   children,
   menuStyle,
 }: ActionDropdownProps) {
+  const openProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      openProgress.setValue(0);
+      const animation = Animated.timing(openProgress, {
+        toValue: 1,
+        duration: 190,
+        useNativeDriver: true,
+      });
+      animation.start();
+      return () => animation.stop();
+    }
+
+    // Closing stays immediate: the modal is hidden without an exit animation.
+    openProgress.stopAnimation();
+    openProgress.setValue(0);
+  }, [visible, openProgress]);
+
+  const animatedMenuStyle = {
+    opacity: openProgress,
+    transform: [
+      {
+        translateY: openProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [-7, 0],
+        }),
+      },
+      {
+        scale: openProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.97, 1],
+        }),
+      },
+    ],
+  };
+
   return (
     <Modal
       visible={visible}
@@ -26,12 +70,12 @@ export default function ActionDropdown({
     >
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View
-          style={[styles.menu, menuStyle, position]}
+        <Animated.View
+          style={[styles.menu, menuStyle, position, animatedMenuStyle]}
           onStartShouldSetResponder={() => true}
         >
           {children}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

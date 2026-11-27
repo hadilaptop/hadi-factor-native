@@ -122,7 +122,7 @@ export default function ImageUpload({
 }
 const styles = StyleSheet.create({
   label: {
-    fontSize: 14,
+    fontSize: 24,
     fontWeight: "700",
     color: "#ffffff",
     textAlign: "right",
