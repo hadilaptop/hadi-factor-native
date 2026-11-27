@@ -195,6 +195,9 @@ export default function CustomerLedgerScreen({
       date: inv.date || "",
       rawDate: inv.createdAt || inv.date || "",
       amount: Number(inv.amount || 0),
+      discountAmount: Number(inv.discountAmount || 0),
+      taxPercent: Number(inv.taxPercent || 0),
+      taxAmount: Number(inv.taxAmount || 0),
       note: inv.note || "",
       items: inv.items,
       isFinalized: inv.type !== "پیش فاکتور",
@@ -1072,11 +1075,11 @@ const styles = StyleSheet.create({
   },
   miniHeader: {
     flexDirection: "row-reverse",
-    borderBottomWidth: 0.5,
+    borderBottomWidth: 1,
     borderColor: "#000000",
     paddingBottom: 4,
   },
-  miniCol: { fontSize: 12, color: "#475569" },
+  miniCol: { fontSize: 12, color: "#035ddc" },
   miniRow: {
     flexDirection: "row-reverse",
     paddingVertical: 4,
