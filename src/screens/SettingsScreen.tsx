@@ -435,7 +435,7 @@ export default function SettingsScreen({
                       <CompanySeal
                         templateId={selectedSealTemplate}
                         companyName={companyName.trim() || "نام شرکت"}
-                        size={88}
+                        size={78}
                         imageSource={SEAL_TEMPLATES.find((item) => item.id === selectedSealTemplate)?.source}
                       />
                     </View>
@@ -607,8 +607,8 @@ export default function SettingsScreen({
                     >
                       <View
                         style={{
-                          width: 88,
-                          height: 88,
+                          width: 120,
+                          height: 120,
                           backgroundColor: "#ffffff",
                           borderRadius: 8,
                           alignItems: "center",
@@ -619,7 +619,7 @@ export default function SettingsScreen({
                         <CompanySeal
                           templateId={item.id}
                           companyName={companyName.trim() || "نام شرکت"}
-                          size={88}
+                          size={110}
                           imageSource={item.source}
                         />
                       </View>
