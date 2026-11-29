@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Modal,
+  Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -90,15 +91,23 @@ export default function ExportAlertModal({
     >
       <View style={[styles.overlay, { paddingTop: insets.top + ALERT_TOP }]}>
         <Animated.View
-          pointerEvents="none"
+          pointerEvents="auto"
           style={[StyleSheet.absoluteFill, { opacity: overlayOpacity }]}
         >
-          <BlurView
-            intensity={30}
-            tint="dark"
+          <Pressable
             style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.backdropDim} />
+            onPress={() => {
+              if (!loading) onClose();
+            }}
+          >
+            <BlurView
+              pointerEvents="none"
+              intensity={30}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+            />
+            <View pointerEvents="none" style={styles.backdropDim} />
+          </Pressable>
         </Animated.View>
         <Animated.View
           style={{

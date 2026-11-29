@@ -564,6 +564,7 @@ class NativeDatabaseService {
       "companyEconomicCode",
       "companyLogo",
       "companySeal",
+      "companySealTemplate",
       "companySignature",
     ];
     const storedSettings = await AsyncStorage.multiGet(settingKeys);
@@ -635,6 +636,7 @@ class NativeDatabaseService {
       "companyEconomicCode",
       "companyLogo",
       "companySeal",
+      "companySealTemplate",
       "companySignature",
     ];
     const db = await this.getDatabase();

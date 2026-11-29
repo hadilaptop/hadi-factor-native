@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   previewBox: {
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.05)",
-    padding: 18,
+    padding: 8,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.3)",
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   },
   removeBtn: {
     backgroundColor: "#ef4444",
-    paddingVertical: 8,
+    paddingVertical: 5,
     paddingHorizontal: 18,
     borderRadius: 10,
     elevation: 3,

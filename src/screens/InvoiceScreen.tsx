@@ -221,19 +221,21 @@ export default function InvoiceScreen({
   const [sellerLogo, setSellerLogo] = useState<string | null>(
     invoiceToEdit?.sellerLogo ?? null,
   );
+  const [sellerSeal, setSellerSeal] = useState<string | null>(invoiceToEdit?.sellerSeal ?? null);
+  const [sellerSealTemplateId, setSellerSealTemplateId] = useState<string | null>(invoiceToEdit?.sellerSealTemplateId ?? null);
   const [invoiceTheme, setInvoiceTheme] = useState("blue");
 
   useEffect(() => {
     const loadCompanySettings = async () => {
       try {
-        const [name, phone, address, code, logo, storedTheme] =
+        const [name, phone, address, code, logo, storedTheme, seal, sealTemplate] =
           await AsyncStorage.multiGet([
             "companyName",
             "companyPhone",
             "companyAddress",
             "companyEconomicCode",
             "companyLogo",
-            "invoiceTheme",
+            "invoiceTheme", "companySeal", "companySealTemplate",
           ]);
         if (storedTheme[1]) setInvoiceTheme(storedTheme[1]);
         if (invoiceToEdit?.sellerName === undefined)
@@ -246,6 +248,8 @@ export default function InvoiceScreen({
           setSellerEconomicCode(code[1] || "");
         if (invoiceToEdit?.sellerLogo === undefined)
           setSellerLogo(logo[1] || null);
+        if (invoiceToEdit?.sellerSeal === undefined) setSellerSeal(seal[1] || null);
+        if (invoiceToEdit?.sellerSealTemplateId === undefined) setSellerSealTemplateId(sealTemplate[1] || null);
       } catch (error) {
         console.error("Failed to load company invoice settings.", error);
       }
@@ -448,6 +452,8 @@ export default function InvoiceScreen({
         sellerAddress,
         sellerEconomicCode,
         sellerLogo,
+        sellerSeal,
+        sellerSealTemplateId,
       };
 
       const success = await saveInvoice(invoice);
@@ -931,8 +937,8 @@ export default function InvoiceScreen({
               sellerLandline={invoiceToEdit?.sellerLandline ?? String()}
               sellerEconomicCode={sellerEconomicCode}
               sellerLogo={sellerLogo}
-              sellerSeal={invoiceToEdit?.sellerSeal ?? null}
-              sellerSealTemplateId={invoiceToEdit?.sellerSealTemplateId ?? null}
+              sellerSeal={sellerSeal}
+              sellerSealTemplateId={sellerSealTemplateId}
               sellerSignature={invoiceToEdit?.sellerSignature ?? null}
               invoiceNumber={invoiceNumber}
               invoiceDate={invoiceDate}

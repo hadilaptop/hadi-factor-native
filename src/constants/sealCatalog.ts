@@ -14,8 +14,18 @@ export type SealTemplate = {
 };
 
 export const SEAL_TEMPLATES: SealTemplate[] = [
+  {
+    id: "company-png",
+    title: "مهر رسمی شرکت",
+    kind: "image",
+    source: require("../../assets/seals/company-seal.png"),
+  },
   { id: "round", title: "دایره‌ای رسمی", kind: "vector" },
   { id: "rect", title: "مستطیلی", kind: "vector" },
   { id: "oval", title: "بیضی", kind: "vector" },
   { id: "badge", title: "نشان‌دار", kind: "vector" },
+  { id: "hexagon", title: "شش‌ضلعی", kind: "vector" },
+  { id: "shield", title: "سپر", kind: "vector" },
+  { id: "diamond", title: "لوزی", kind: "vector" },
+  { id: "ornate", title: "دایره تزئینی", kind: "vector" },
 ];

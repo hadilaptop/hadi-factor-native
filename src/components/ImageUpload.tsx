@@ -17,6 +17,9 @@ type ImageUploadProps = {
   value: string | null | undefined;
   onChange: (image: string | null) => void;
   onError?: (message: string) => void;
+  onRequestSelect?: (openPicker: () => Promise<void>) => void;
+  onRemove?: () => void;
+  previewContent?: React.ReactNode;
   aspect?: [number, number] | null;
   quality?: number;
   encodeBase64?: boolean;
@@ -34,11 +37,15 @@ type ImageUploadProps = {
   removeTextStyle?: StyleProp<TextStyle>;
   wrapperStyle?: StyleProp<ViewStyle>;
 };
+
 export default function ImageUpload({
   label,
   value,
   onChange,
   onError,
+  onRequestSelect,
+  onRemove,
+  previewContent,
   aspect = [1, 1],
   quality = 0.6,
   encodeBase64 = false,
@@ -82,24 +89,27 @@ export default function ImageUpload({
       onError?.("انتخاب تصویر انجام نشد. لطفاً دوباره تلاش کنید.");
     }
   };
+
   return (
     <View style={wrapperStyle}>
       <CustomText style={[styles.label, labelStyle]}>{label}</CustomText>
       {value ? (
         <View style={[styles.previewBox, previewBoxStyle]}>
-          <Image
-            source={{ uri: value }}
-            style={[
-              styles.previewImage,
-              { width: imageWidth, height: imageHeight },
-              imageStyle,
-            ]}
-            resizeMode="contain"
-          />
+          {previewContent ?? (
+            <Image
+              source={{ uri: value }}
+              style={[
+                styles.previewImage,
+                { width: imageWidth, height: imageHeight },
+                imageStyle,
+              ]}
+              resizeMode="contain"
+            />
+          )}
           <TouchableOpacity
             activeOpacity={0.8}
             style={[styles.removeButton, removeButtonStyle]}
-            onPress={() => onChange(null)}
+            onPress={onRemove ?? (() => onChange(null))}
           >
             <CustomText style={[styles.removeText, removeTextStyle]}>
               {removeText}
@@ -110,7 +120,10 @@ export default function ImageUpload({
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.uploadButton, uploadButtonStyle]}
-          onPress={handleSelect}
+          onPress={() => {
+            if (onRequestSelect) onRequestSelect(handleSelect);
+            else void handleSelect();
+          }}
         >
           <CustomText style={[styles.uploadText, uploadTextStyle]}>
             {uploadText}
@@ -120,6 +133,7 @@ export default function ImageUpload({
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   label: {
     fontSize: 24,

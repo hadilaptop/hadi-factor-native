@@ -1,8 +1,8 @@
 # Debug Register — Hadi Factor Native
 
 - Assessment date: 2026-11-26
-- Scope: Invoice creation/edit form, invoice preview, persistence, and existing invoice detail displays.
-- Assessment status: Focused assessment and requested implementation completed; runtime/device verification remains pending.
+- Scope: Invoice creation/edit form, invoice preview, persistence, existing invoice detail displays, and the focused seal-style TypeScript fix.
+- Assessment status: Requested source fixes completed; TypeScript check passes. Runtime/device visual verification remains pending.
 - Exclusions: `node_modules`, `.expo`, `.git`, generated `dist` output, Android build artifacts, and binary assets were not inspected because they are generated/dependency/binary content.
 
 ## BUG-001 — Discount and tax inputs were missing from the invoice form
@@ -31,23 +31,29 @@
 - Data compatibility: Existing optional fields and JSON persistence are reused; no schema migration or unrelated storage changes were made.
 - Verification: Read-back review confirmed the persisted object fields.
 
-## BUG-004 — Existing TypeScript errors outside the requested feature
+## BUG-004 — TypeScript errors in seal positioning styles
 
 - Severity: Medium
 - Priority: P2
-- Status: Confirmed, pre-existing baseline; left unchanged
-- Affected files: `src/components/CompanySeal.tsx:64`; `src/screens/SettingsScreen.tsx:617,625`
-- Observed: `npx tsc --noEmit` exits with code 2 due to three TS2551 errors: `StyleSheet.absoluteFillObject` is not present in the installed React Native typings (suggestion: `absoluteFill`).
-- Scope decision: These unrelated files were not modified.
+- Status: Fixed in source; type-check passed on 2026-11-27.
+- Affected files: `src/components/CompanySeal.tsx`; `src/screens/SettingsScreen.tsx`.
+- Observed behavior: `npx tsc --noEmit` previously exited with code 2 and reported three TS2551 diagnostics because the installed React Native 0.88.1 typings do not expose `StyleSheet.absoluteFillObject`; the type checker suggested `StyleSheet.absoluteFill`.
+- Confirmed root cause: All three references used the unavailable type member. This was a TypeScript API typing mismatch, not evidence of a runtime layout defect.
+- Fix implemented: Replaced exactly one reference in `CompanySeal.tsx` and two references in `SettingsScreen.tsx` with `StyleSheet.absoluteFill`, retaining the original object-spread placement.
+- Untouched areas: Seal rendering logic, template selection, component props, colors, dimensions, and unrelated settings styles.
+- Verification: Read-back confirmed one replacement in `CompanySeal.tsx`, two in `SettingsScreen.tsx`, and no remaining `StyleSheet.absoluteFillObject` references in either file. `npx tsc --noEmit` passed with exit code 0 and no output.
+- Remaining limitation: Runtime/device rendering was not tested.
 
 ## Verification results
 
 - Calculation scenarios: Passed 5/5 (zero adjustments; discount only; tax only; discount plus tax; discount exceeding subtotal).
-- Command: `npx tsc --noEmit`
-- Result: Failed with the same three pre-existing TS2551 diagnostics listed under BUG-004; no diagnostic references `InvoiceScreen.tsx`.
-- Runtime/device verification: Not performed.
+- Baseline command on 2026-11-27: `npx tsc --noEmit` exited 2 with exactly three BUG-004 TS2551 diagnostics.
+- Post-fix command on 2026-11-27: `npx tsc --noEmit` exited 0; stdout and stderr were empty.
+- Runtime/device verification of the seal picker and image overlay: Not performed.
 
 ## Change history
 
 - 2026-11-26: Added invoice discount/tax inputs, derived calculations, adjusted total/amount-in-words, live preview props, and persisted adjustment fields. Only application source file changed: `src/screens/InvoiceScreen.tsx`.
-- 2026-11-26: Verified source read-back and calculation scenarios; TypeScript remains blocked by the three unrelated baseline errors.
+- 2026-11-26: Verified source read-back and calculation scenarios; TypeScript remained blocked by the three TS2551 diagnostics under BUG-004.
+- 2026-11-27: Reproduced the three TS2551 errors with the current React Native 0.88.1 typings.
+- 2026-11-27: With user approval, replaced the three unavailable style references in `src/components/CompanySeal.tsx` and `src/screens/SettingsScreen.tsx`. Read-back verification passed and `npx tsc --noEmit` passed (exit code 0).
