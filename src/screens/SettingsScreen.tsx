@@ -65,11 +65,14 @@ export default function SettingsScreen({
   const [selectedSealTemplate, setSelectedSealTemplate] = useState<string | null>(null);
   const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
   const [showSealTemplates, setShowSealTemplates] = useState(false);
+  const sealTemplatesOverlayOpacity = useRef(new Animated.Value(0)).current;
+  const sealTemplatesScale = useRef(new Animated.Value(0.8)).current;
+  const sealTemplateItemAnimations = useRef(
+    SEAL_TEMPLATES.map(() => new Animated.Value(0)),
+  ).current;
   const [showSealChoiceModal, setShowSealChoiceModal] = useState(false);
   const sealChoiceOverlayOpacity = useRef(new Animated.Value(0)).current;
   const sealChoiceScale = useRef(new Animated.Value(0.82)).current;
-  const sealTemplatesOverlayOpacity = useRef(new Animated.Value(0)).current;
-  const sealTemplatesScale = useRef(new Animated.Value(0.8)).current;
   const sealGalleryPickerRef = useRef<(() => Promise<void>) | null>(null);
   const [pendingConfirmAction, setPendingConfirmAction] = useState<"reset" | null>(null);
   const [exportAlertModal, setExportAlertModal] = useState<{
@@ -127,25 +130,6 @@ export default function SettingsScreen({
   useEffect(() => { void loadSettings(); }, []);
 
   useEffect(() => {
-    if (showSealChoiceModal) {
-      sealChoiceOverlayOpacity.setValue(0);
-      sealChoiceScale.setValue(0.82);
-      Animated.parallel([
-        Animated.timing(sealChoiceOverlayOpacity, {
-          toValue: 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        Animated.timing(sealChoiceScale, {
-          toValue: 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [showSealChoiceModal]);
-
-  useEffect(() => {
     if (showSealTemplates) {
       sealTemplatesOverlayOpacity.setValue(0);
       sealTemplatesScale.setValue(0.8);
@@ -165,6 +149,42 @@ export default function SettingsScreen({
       ]).start();
     }
   }, [showSealTemplates]);
+
+  useEffect(() => {
+    if (showSealTemplates) {
+      sealTemplateItemAnimations.forEach((animation) => animation.setValue(0));
+      Animated.stagger(
+        100,
+        sealTemplateItemAnimations.map((animation) =>
+          Animated.timing(animation, {
+            toValue: 1,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ),
+      ).start();
+    }
+  }, [showSealTemplates, sealTemplateItemAnimations]);
+
+  useEffect(() => {
+    if (showSealChoiceModal) {
+      sealChoiceOverlayOpacity.setValue(0);
+      sealChoiceScale.setValue(0.82);
+      Animated.parallel([
+        Animated.timing(sealChoiceOverlayOpacity, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sealChoiceScale, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [showSealChoiceModal]);
 
   const handleClose = () => {
     onNavigate(returnScreen);
@@ -591,41 +611,60 @@ export default function SettingsScreen({
                   showsVerticalScrollIndicator={false}
                   nestedScrollEnabled
                 >
-                  {SEAL_TEMPLATES.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        setSelectedSealTemplate(item.id);
-                        setSealPreview(null);
-                        setShowSealTemplates(false);
-                      }}
-                      style={[
-                        styles.sealTemplateOption,
-                        selectedSealTemplate === item.id && styles.sealTemplateOptionActive,
-                      ]}
-                    >
-                      <View
+                  {SEAL_TEMPLATES.map((item, index) => {
+                    const itemAnimation = sealTemplateItemAnimations[index];
+                    return (
+                      <Animated.View
+                        key={item.id}
                         style={{
-                          width: 120,
-                          height: 120,
-                          backgroundColor: "#ffffff",
-                          borderRadius: 8,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          overflow: "hidden",
+                          width: "47%",
+                          opacity: itemAnimation,
+                          transform: [
+                            {
+                              translateY: itemAnimation.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [16, 0],
+                              }),
+                            },
+                          ],
                         }}
                       >
-                        <CompanySeal
-                          templateId={item.id}
-                          companyName={companyName.trim() || "نام شرکت"}
-                          size={110}
-                          imageSource={item.source}
-                        />
-                      </View>
-                      {selectedSealTemplate === item.id ? <CustomText style={styles.sealTemplateSelected}>انتخاب شده</CustomText> : null}
-                    </TouchableOpacity>
-                  ))}
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setSelectedSealTemplate(item.id);
+                            setSealPreview(null);
+                            setShowSealTemplates(false);
+                          }}
+                          style={[
+                            styles.sealTemplateOption,
+                            { width: "100%" },
+                            selectedSealTemplate === item.id && styles.sealTemplateOptionActive,
+                          ]}
+                        >
+                          <View
+                            style={{
+                              width: 120,
+                              height: 120,
+                              backgroundColor: "#ffffff",
+                              borderRadius: 8,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <CompanySeal
+                              templateId={item.id}
+                              companyName={companyName.trim() || "نام شرکت"}
+                              size={110}
+                              imageSource={item.source}
+                            />
+                          </View>
+                          {selectedSealTemplate === item.id ? <CustomText style={styles.sealTemplateSelected}>انتخاب شده</CustomText> : null}
+                        </TouchableOpacity>
+                      </Animated.View>
+                    );
+                  })}
                 </ScrollView>
                 <TouchableOpacity style={styles.sealPickerCancel} onPress={() => setShowSealTemplates(false)}>
                   <CustomText style={styles.imageUploadText}>انصراف</CustomText>

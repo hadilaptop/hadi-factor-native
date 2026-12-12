@@ -69,10 +69,43 @@ export default function CompanySeal({
   const name = (companyName || "نام شرکت").trim();
   const isCompanyTemplate = templateId === "round";
   const isSecondTemplate = templateId === "rect";
-  const isSixthTemplate = templateId === "shield";
-  const isSeventhTemplate = templateId === "diamond";
-  const isEighthTemplate = templateId === "ornate";
   const customSvgTemplate = SEAL_SVG_TEMPLATES[templateId];
+
+  // تعداد خطوط نام شرکت برای هر مهر؛ برای تغییر، فقط عدد ۱ یا ۲ را عوض کن.
+  const sealTextLines: Record<string, 1 | 2> = {
+    round: 1,
+    rect: 1,
+    oval: 1,
+    badge: 1,
+    hexagon: 2,
+    shield: 2,
+    diamond: 2,
+    ornate: 2,
+  };
+
+  // ضریب اندازه فونت هر مهر؛ مقادیر فعلی حفظ شده‌اند.
+  const sealFontSizeScale: Record<string, number> = {
+    round: 0.09,
+    rect: 0.075,
+    oval: 0.105,
+    badge: 0.105,
+    hexagon: 0.08,
+    shield: 0.105,
+    diamond: 0.07,
+    ornate: 0.06,
+  };
+
+  // هر مهر استایل جای‌گذاری مستقل خودش را دارد.
+  const sealTextOverlayStyle =
+    templateId === "round" ? styles.roundTextOverlay :
+    templateId === "rect" ? styles.rectTextOverlay :
+    templateId === "oval" ? styles.ovalTextOverlay :
+    templateId === "badge" ? styles.badgeTextOverlay :
+    templateId === "hexagon" ? styles.hexagonTextOverlay :
+    templateId === "shield" ? styles.shieldTextOverlay :
+    templateId === "diamond" ? styles.diamondTextOverlay :
+    templateId === "ornate" ? styles.ornateTextOverlay :
+    styles.defaultTextOverlay;
 
   const shape = (() => {
     switch (templateId) {
@@ -160,22 +193,15 @@ export default function CompanySeal({
       )}
       <View
         pointerEvents="none"
-        style={[
-          styles.textOverlay,
-          isCompanyTemplate && styles.companyTemplateTextOverlay,
-          isSecondTemplate && styles.secondTemplateTextOverlay,
-          isSixthTemplate && styles.sixthTemplateTextOverlay,
-          isSeventhTemplate && styles.seventhTemplateTextOverlay,
-          isEighthTemplate && styles.eighthTemplateTextOverlay,
-        ]}
+        style={sealTextOverlayStyle}
       >
         <Text
-          numberOfLines={isCompanyTemplate || isSecondTemplate ? 1 : 2}
+          numberOfLines={sealTextLines[templateId] ?? 2}
           adjustsFontSizeToFit
           style={[
             styles.companyName,
             {
-              fontSize: size * (isCompanyTemplate ? 0.09 : isSecondTemplate ? 0.075 : 0.105),
+              fontSize: size * (sealFontSizeScale[templateId] ?? 0.105),
               lineHeight: size * 0.10,
             },
           ]}
@@ -193,7 +219,92 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     position: "relative",
   },
-  textOverlay: {
+  // مهر اول: جای‌گذاری مستقل
+  roundTextOverlay: {
+    position: "absolute",
+    left: "12%",
+    right: "12%",
+    top: "49%",
+    minHeight: "18%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر دوم: جای‌گذاری مستقل
+  rectTextOverlay: {
+    position: "absolute",
+    left: "22%",
+    right: "1%",
+    top: "60%",
+    height: "30%",
+    minHeight: "30%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر سوم: جای‌گذاری مستقل
+  ovalTextOverlay: {
+    position: "absolute",
+    left: "13%",
+    right: "13%",
+    top: "36%",
+    minHeight: "28%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر چهارم: جای‌گذاری مستقل
+  badgeTextOverlay: {
+    position: "absolute",
+    left: "13%",
+    right: "13%",
+    top: "36%",
+    minHeight: "28%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر پنجم: جای‌گذاری مستقل
+  hexagonTextOverlay: {
+    position: "absolute",
+    left: "13%",
+    right: "13%",
+    top: "58%",
+    minHeight: "28%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر ششم: جای‌گذاری مستقل
+  shieldTextOverlay: {
+    position: "absolute",
+    left: "43%",
+    right: "3%",
+    top: "46%",
+    height: "18%",
+    minHeight: "18%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر هفتم: جای‌گذاری مستقل
+  diamondTextOverlay: {
+    position: "absolute",
+    left: "4%",
+    right: "34%",
+    top: "35%",
+    height: "30%",
+    minHeight: "30%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // مهر هشتم: جای‌گذاری مستقل
+  ornateTextOverlay: {
+    position: "absolute",
+    left: "3%",
+    right: "43%",
+    top: "36%",
+    height: "25%",
+    minHeight: "25%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // فقط برای شناسه‌های ناشناخته
+  defaultTextOverlay: {
     position: "absolute",
     left: "13%",
     right: "13%",
@@ -201,40 +312,6 @@ const styles = StyleSheet.create({
     minHeight: "28%",
     alignItems: "center",
     justifyContent: "center",
-  },
-  companyTemplateTextOverlay: {
-    left: "12%",
-    right: "12%",
-    top: "49%",
-    minHeight: "18%",
-  },
-  secondTemplateTextOverlay: {
-    left: "22%",
-    right: "1%",
-    top: "60%",
-    height: "30%",
-    minHeight: "30%",
-  },
-  sixthTemplateTextOverlay: {
-    left: "43%",
-    right: "3%",
-    top: "76%",
-    height: "18%",
-    minHeight: "18%",
-  },
-  seventhTemplateTextOverlay: {
-    left: "4%",
-    right: "34%",
-    top: "35%",
-    height: "30%",
-    minHeight: "30%",
-  },
-  eighthTemplateTextOverlay: {
-    left: "3%",
-    right: "43%",
-    top: "38%",
-    height: "25%",
-    minHeight: "25%",
   },
   companyName: {
     width: "100%",

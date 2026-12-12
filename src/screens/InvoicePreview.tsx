@@ -223,9 +223,9 @@ export default function InvoicePreview({
                     ) : null}
                   </View>
                   <View style={styles.headerLeftInfo}>
-                    <Text style={[styles.previewTitle, { color: themeColors.primary }]}>{invoiceType}</Text>
+                    <Text style={styles.previewTitle}>{invoiceType}</Text>
                     {sellerEconomicCode ? (
-                      <Text style={styles.sellerEconomicCodeBadge}>
+                      <Text style={[styles.sellerEconomicCodeBadge, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
                         کد اقتصادی: {toPersianDigits(sellerEconomicCode)}
                       </Text>
                     ) : null}
@@ -234,13 +234,13 @@ export default function InvoicePreview({
               </View>
 
               <View style={[styles.previewMeta, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                <View style={styles.metaItem}>
+                <View style={[styles.metaItem, { backgroundColor: themeColors.light }]}>
                   <Text style={styles.previewMetaLabel}>تاریخ فاکتور:</Text>
-                  <Text style={styles.previewMetaValue}>{toPersianDigits(invoiceDate)}</Text>
+                  <Text style={[styles.previewMetaValue, { borderColor: themeColors.secondary }]}>{toPersianDigits(invoiceDate)}</Text>
                 </View>
-                <View style={styles.metaItem}>
+                <View style={[styles.metaItem, { backgroundColor: themeColors.light }]}>
                   <Text style={styles.previewMetaLabel}>شماره فاکتور:</Text>
-                  <Text style={styles.previewMetaValue} numberOfLines={1}>
+                  <Text style={[styles.previewMetaValue, { borderColor: themeColors.secondary }]} numberOfLines={1}>
                     {toPersianDigits(invoiceNumber)}
                   </Text>
                 </View>
@@ -248,7 +248,7 @@ export default function InvoicePreview({
 
               <View style={styles.previewParties}>
                 <View style={[styles.buyerLabelBox, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                  <Text style={[styles.buyerLabel, { color: themeColors.primary }]}>خریدار</Text>
+                  <Text style={styles.buyerLabel}>خریدار</Text>
                 </View>
                 <View style={[styles.previewBuyerBox, { backgroundColor: themeColors.light, borderColor: themeColors.border, alignItems: (buyerAddress || buyerEconomicCode) ? "center" : "flex-start" }]}>
                   <View style={styles.buyerMainInfo}>
@@ -272,13 +272,13 @@ export default function InvoicePreview({
                 </View>
               </View>
 
-              <View style={styles.previewTable}>
+              <View style={[styles.previewTable, { borderColor: themeColors.border }]}>
                 <View style={[styles.previewTableHeader, { backgroundColor: themeColors.light, borderBottomColor: themeColors.border }]}>
-                  <Text style={[styles.previewTh, styles.colIndex]}>ردیف</Text>
-                  <Text style={[styles.previewTh, styles.colDescription]}>شرح کالا</Text>
-                  <Text style={[styles.previewTh, styles.colQuantity]}>تعداد</Text>
-                  <Text style={[styles.previewTh, styles.colUnitPrice]}>قیمت واحد (ریال)</Text>
-                  <Text style={[styles.previewTh, styles.colTotal]}>جمع کل (ریال)</Text>
+                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colIndex]}>ردیف</Text>
+                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colDescription]}>شرح کالا</Text>
+                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colQuantity]}>تعداد</Text>
+                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colUnitPrice]}>قیمت واحد (ریال)</Text>
+                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colTotal]}>جمع کل (ریال)</Text>
                 </View>
                 {rows.map((row: any, idx: number) => {
                   const quantity = row.quantity === "" || row.quantity === undefined
@@ -290,21 +290,21 @@ export default function InvoicePreview({
                   return (
                     <View
                       key={row.id ?? idx}
-                      style={styles.previewTableRow}
+                      style={[styles.previewTableRow, { borderBottomColor: themeColors.border }]}
                     >
-                      <Text style={[styles.previewTd, styles.colIndex]}>
+                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colIndex]}>
                         {toPersianDigits(idx + 1)}
                       </Text>
-                      <Text style={[styles.previewTd, styles.colDescription, styles.descriptionText]}>
+                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colDescription, styles.descriptionText]}>
                         {row.desc || "محصول جدید"}
                       </Text>
-                      <Text style={[styles.previewTd, styles.colQuantity]}>
+                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colQuantity]}>
                         {toPersianDigits(quantity)}
                       </Text>
-                      <Text style={[styles.previewTd, styles.colUnitPrice]}>
+                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colUnitPrice]}>
                         {formatNumber(price)}
                       </Text>
-                      <Text style={[styles.previewTd, styles.colTotal]}>
+                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colTotal]}>
                         {formatNumber(quantity * price)}
                       </Text>
                     </View>
@@ -326,7 +326,7 @@ export default function InvoicePreview({
                   <Text style={styles.previewSummaryValue}>{formatNumber(taxAmount)} ریال</Text>
                 </View>
                 <View style={[styles.previewSummaryDivider, { backgroundColor: themeColors.border }]} />
-                <View style={[styles.previewTotalFinal, { backgroundColor: "transparent" }]}>
+                <View style={[styles.previewTotalFinal, { backgroundColor: themeColors.light }]}>
                   <Text style={styles.previewTotalLabel}>مبلغ نهایی قابل پرداخت:</Text>
                   <Text style={styles.previewTotalValue}>{formatNumber(finalTotal)} ریال</Text>
                 </View>
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
   sellerEconomicCodeBadge: {
     fontFamily: "Vazirmatn",
     fontSize: 18,
-    color: "#0b3857",
+    color: "#000000",
     backgroundColor: "#d1f0ff",
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -506,13 +506,13 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
   },
   previewMetaValue: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
     backgroundColor: "#fff",
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
   },
   previewBuyerBox: {
     flex: 1,
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 22,
     
-    color: "#0f4c75",
+    color: "#000000",
     textAlign: "right",
     flexShrink: 1,
   },
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 18,
     
-    color: "#0f4c75",
+    color: "#000000",
     textAlign: "right",
     lineHeight: 26,
   },
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 18,
     
-    color: "#0f4c75",
+    color: "#000000",
     textAlign: "center",
     textAlignVertical: "center",
     paddingVertical: 8,
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 21,
     
-    color: "#2d2a24",
+    color: "#000000",
     textAlign: "center",
     textAlignVertical: "center",
     paddingVertical: 10,
@@ -655,14 +655,14 @@ const styles = StyleSheet.create({
   previewSummaryLabel: {
     fontFamily: "Vazirmatn",
     fontSize: 21,
-    color: "#0f4c75",
+    color: "#000000",
     textAlign: "right",
     flexShrink: 1,
   },
   previewSummaryValue: {
     fontFamily: "Vazirmatn",
     fontSize: 21,
-    color: "#1b262c",
+    color: "#000000",
     textAlign: "left",
     flexShrink: 1,
   },
@@ -688,13 +688,13 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
   },
   previewTotalValue: {
     fontFamily: "Vazirmatn",
     fontSize: 26,
     
-    color: "#1b262c",
+    color: "#000000",
     textAlign: "left",
   },
   amountInWords: {
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#1b262c",
+    color: "#000000",
     textAlign: "left",
   },
   previewNoteBox: {
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
     textAlign: "right",
     marginBottom: 8,
   },
@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 21,
     
-    color: "#1b262c",
+    color: "#000000",
     textAlign: "right",
     lineHeight: 34,
   },
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 24,
     
-    color: "#0f4c75",
+    color: "#000000",
     backgroundColor: "#eaf6fc",
     paddingVertical: 6,
     paddingHorizontal: 20,
@@ -769,7 +769,7 @@ const styles = StyleSheet.create({
     fontFamily: "Vazirmatn",
     fontSize: 20,
     
-    color: "#1b262c",
+    color: "#000000",
     textAlign: "center",
   },
   footerMainRow: {
@@ -794,8 +794,8 @@ const styles = StyleSheet.create({
     marginLeft: 30,
   },
   footerSealImage: {
-    width: 110,
-    height: 110,
+    width: 130,
+    height: 130,
     resizeMode: "contain",
   },
   footerSignatureImage: {
