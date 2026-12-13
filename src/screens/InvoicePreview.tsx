@@ -1,8 +1,19 @@
 import React from "react";
+import { LinearGradient } from "expo-linear-gradient";
 import CompanySeal from "../components/CompanySeal";
 import { SEAL_TEMPLATES } from "../constants/sealCatalog";
-import { View, Text, StyleSheet, Image, useWindowDimensions } from "react-native";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  useWindowDimensions,
+} from "react-native";
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -99,12 +110,75 @@ export default function InvoicePreview({
   isCapturing = false,
 }: InvoicePreviewProps) {
   const { width, height } = useWindowDimensions();
-  const themes: Record<string, { primary: string; secondary: string; light: string; border: string }> = {
-    gold: { primary: "#7e5108", secondary: "#c69c3f", light: "#fbf3df", border: "#dfc98e" },
-    blue: { primary: "#0f4c75", secondary: "#3282b8", light: "#eaf6fc", border: "#a2c8e2" },
-    red: { primary: "#a10000", secondary: "#d64545", light: "#fff0f0", border: "#e5aaaa" },
-    green: { primary: "#127547", secondary: "#2c9a68", light: "#eaf8f0", border: "#a5d7bd" },
-    teal: { primary: "#13899d", secondary: "#32aabd", light: "#e8f8fa", border: "#a2dce3" },
+  const themes: Record<
+    string,
+    {
+      primary: string;
+      secondary: string;
+      light: string;
+      border: string;
+      buyer: string;
+      buyerGradient: [string, string];
+      finalTotalGradient: [string, string];
+      tableHeader: string;
+      meta: string | [string, string];
+    }
+  > = {
+    gold: {
+      primary: "#bf9758",
+      secondary: "#c69c3f",
+      light: "#fff5d9",
+      border: "#4b4229",
+      buyer: "#efd69d",
+      buyerGradient: ["#fff5d9", "#efd69d"],
+      finalTotalGradient: ["#ffe9ad", "#e8c77d"],
+      tableHeader: "#efd69d",
+      meta: ["#fff5d9", "#efd69d"],
+    },
+    blue: {
+      primary: "#0f4c75",
+      secondary: "#3282b8",
+      light: "#cff0ff",
+      border: "#244961",
+      buyer: "#9addff",
+      buyerGradient: ["#cff0ff", "#9addff"],
+      finalTotalGradient: ["#b9dae9", "#8ac8eb"],
+      tableHeader: "#9addff",
+      meta: ["#cff0ff","#9addff"]
+    },
+    red: {
+      primary: "#a10000",
+      secondary: "#d64545",
+      light: "#fee4e4",
+      border: "#592626",
+      buyer: "#feb8b8",
+      buyerGradient: ["#fff0f0", "#feb8b8"],
+      finalTotalGradient: ["#f5c4c4", "#efaaaa"],
+      tableHeader: "#feb8b8",
+      meta: ["#fff0f0", "#feb8b8"],
+    },
+    green: {
+      primary: "#127547",
+      secondary: "#2c9a68",
+      light: "#def3e7",
+      border: "#185335",
+      buyer: "#8ed9a8",
+      buyerGradient: ["#edf7f0", "#8ed9a8"],
+      finalTotalGradient: ["#c1ebcc", "#a9d8b8"],
+      tableHeader: "#8ed9a8",
+      meta: ["#edf7f0", "#8ed9a8"],
+    },
+    teal: {
+      primary: "#13899d",
+      secondary: "#32aabd",
+      light: "#d5edf0",
+      border: "#18454a",
+      buyer: "#91c5cb",
+      buyerGradient: ["#e7f5f6", "#91c5cb"],
+      finalTotalGradient: ["#b3d9db", "#9bd5dc"],
+      tableHeader: "#91c5cb",
+      meta: ["#e7f5f6", "#91c5cb"],
+    },
   };
   const themeColors = themes[invoiceTheme] || themes.blue;
   const viewportHeight = Math.max(height - 260, 300);
@@ -121,10 +195,15 @@ export default function InvoicePreview({
 
   const pinch = Gesture.Pinch()
     .onUpdate((event) => {
-      const nextScale = Math.max(0.1, Math.min(4, savedScale.value * event.scale));
+      const nextScale = Math.max(
+        0.1,
+        Math.min(4, savedScale.value * event.scale),
+      );
       const scaleRatio = nextScale / scale.value;
 
-      translateX.value += (event.focalX - (CARD_WIDTH + 48) / 2 - translateX.value) * (1 - scaleRatio);
+      translateX.value +=
+        (event.focalX - (CARD_WIDTH + 48) / 2 - translateX.value) *
+        (1 - scaleRatio);
       translateY.value += (event.focalY - translateY.value) * (1 - scaleRatio);
       scale.value = nextScale;
     })
@@ -159,7 +238,9 @@ export default function InvoicePreview({
       scale.value = withTiming(initialScale, { duration: 250 });
       savedScale.value = initialScale;
       translateX.value = withTiming(0, { duration: 250 });
-      translateY.value = withTiming(centeredTranslateY.value, { duration: 250 });
+      translateY.value = withTiming(centeredTranslateY.value, {
+        duration: 250,
+      });
     });
 
   const gestures = Gesture.Simultaneous(pinch, pan, doubleTap);
@@ -197,173 +278,409 @@ export default function InvoicePreview({
                 animatedCardStyle,
               ]}
             >
-            <View
-              collapsable={false}
-              style={[
-                styles.invoiceInner,
-                { borderColor: themeColors.primary },
-              ]}
-            >
-              <View style={[styles.previewHeader, { borderBottomColor: themeColors.secondary }]}>
-                <View style={styles.companyHeaderRow}>
-                  <View style={styles.companyHeaderDetails}>
-                    <View style={styles.companyNameRow}>
-                      {sellerLogo ? (
-                        <Image source={{ uri: sellerLogo }} style={styles.sellerLogo} />
+              <View
+                collapsable={false}
+                style={[
+                  styles.invoiceInner,
+                  { borderColor: themeColors.primary },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.previewHeader,
+                    { borderBottomColor: themeColors.secondary },
+                  ]}
+                >
+                  <View style={styles.companyHeaderRow}>
+                    <View style={styles.companyHeaderDetails}>
+                      <View style={styles.companyNameRow}>
+                        {sellerLogo ? (
+                          <Image
+                            source={{ uri: sellerLogo }}
+                            style={styles.sellerLogo}
+                          />
+                        ) : null}
+                        <Text
+                          style={[
+                            styles.previewSubBrand,
+                            { color: themeColors.primary, paddingHorizontal: sellerLogo ? 0 : 28 },
+                          ]}
+                        >
+                          {sellerName || "نام شرکت"}
+                        </Text>
+                      </View>
+                      {sellerAddress ? (
+                        <Text
+                          style={[
+                            styles.companyHeaderText,
+                            styles.companyAddressText,
+                          ]}
+                        >
+                          آدرس: {sellerAddress}
+                        </Text>
                       ) : null}
-                      <Text style={[styles.previewSubBrand, { paddingHorizontal: sellerLogo ? 0 : 28 }]}>{sellerName || "نام شرکت"}</Text>
+                      {sellerPhone || sellerLandline ? (
+                        <Text style={styles.companyHeaderText}>
+                          تلفن:{" "}
+                          {[sellerLandline, sellerPhone]
+                            .filter(Boolean)
+                            .map((number) => toPersianDigits(number))
+                            .join(" - ")}
+                        </Text>
+                      ) : null}
                     </View>
-                    {sellerAddress ? (
-                      <Text style={[styles.companyHeaderText, styles.companyAddressText]}>آدرس: {sellerAddress}</Text>
-                    ) : null}
-                    {(sellerPhone || sellerLandline) ? (
-                      <Text style={styles.companyHeaderText}>
-                        تلفن: {[sellerLandline, sellerPhone].filter(Boolean).map((number) => toPersianDigits(number)).join(" - ")}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.headerLeftInfo}>
-                    <Text style={styles.previewTitle}>{invoiceType}</Text>
-                    {sellerEconomicCode ? (
-                      <Text style={[styles.sellerEconomicCodeBadge, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                        کد اقتصادی: {toPersianDigits(sellerEconomicCode)}
-                      </Text>
-                    ) : null}
+                    <View style={styles.headerLeftInfo}>
+                      <Text style={[styles.previewTitle, { color: themeColors.primary }]}>{invoiceType}</Text>
+                      {sellerEconomicCode ? (
+                        <Text
+                          style={[
+                            styles.sellerEconomicCodeBadge,
+                            {
+                              backgroundColor: themeColors.light,
+                              borderColor: themeColors.border,
+                            },
+                          ]}
+                        >
+                          کد اقتصادی: {toPersianDigits(sellerEconomicCode)}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                 </View>
-              </View>
 
-              <View style={[styles.previewMeta, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                <View style={[styles.metaItem, { backgroundColor: themeColors.light }]}>
-                  <Text style={styles.previewMetaLabel}>تاریخ فاکتور:</Text>
-                  <Text style={[styles.previewMetaValue, { borderColor: themeColors.secondary }]}>{toPersianDigits(invoiceDate)}</Text>
-                </View>
-                <View style={[styles.metaItem, { backgroundColor: themeColors.light }]}>
-                  <Text style={styles.previewMetaLabel}>شماره فاکتور:</Text>
-                  <Text style={[styles.previewMetaValue, { borderColor: themeColors.secondary }]} numberOfLines={1}>
-                    {toPersianDigits(invoiceNumber)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.previewParties}>
-                <View style={[styles.buyerLabelBox, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                  <Text style={styles.buyerLabel}>خریدار</Text>
-                </View>
-                <View style={[styles.previewBuyerBox, { backgroundColor: themeColors.light, borderColor: themeColors.border, alignItems: (buyerAddress || buyerEconomicCode) ? "center" : "flex-start" }]}>
-                  <View style={styles.buyerMainInfo}>
-                    <Text style={styles.previewBuyerName} numberOfLines={2}>{buyerName || "وارد نشده"}</Text>
-                    {buyerAddress ? (
-                      <Text style={styles.previewBuyerDetails}>آدرس: {buyerAddress}</Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.buyerExtraInfo}>
-                    {buyerEconomicCode ? (
-                      <Text style={styles.previewBuyerDetails}>
-                        کد اقتصادی: {toPersianDigits(buyerEconomicCode)}
-                      </Text>
-                    ) : null}
-                    {buyerPhone ? (
-                      <Text style={styles.previewBuyerDetails}>
-                        شماره تماس: {toPersianDigits(buyerPhone)}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-
-              <View style={[styles.previewTable, { borderColor: themeColors.border }]}>
-                <View style={[styles.previewTableHeader, { backgroundColor: themeColors.light, borderBottomColor: themeColors.border }]}>
-                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colIndex]}>ردیف</Text>
-                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colDescription]}>شرح کالا</Text>
-                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colQuantity]}>تعداد</Text>
-                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colUnitPrice]}>قیمت واحد (ریال)</Text>
-                  <Text style={[styles.previewTh, { borderLeftColor: themeColors.border }, styles.colTotal]}>جمع کل (ریال)</Text>
-                </View>
-                {rows.map((row: any, idx: number) => {
-                  const quantity = row.quantity === "" || row.quantity === undefined
-                    ? 1
-                    : parseNumber(row.quantity) || 1;
-                  const price = row.unitPrice === "" || row.unitPrice === undefined
-                    ? 0
-                    : parseNumber(row.unitPrice) || 0;
-                  return (
-                    <View
-                      key={row.id ?? idx}
-                      style={[styles.previewTableRow, { borderBottomColor: themeColors.border }]}
+                <LinearGradient
+                  colors={
+                    Array.isArray(themeColors.meta)
+                      ? themeColors.meta
+                      : [themeColors.meta, themeColors.meta]
+                  }
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={[
+                    styles.previewMeta,
+                    { borderColor: themeColors.border },
+                  ]}
+                >
+                  <View
+                    style={styles.metaItem}
+                  >
+                    <Text style={styles.previewMetaLabel}>تاریخ فاکتور:</Text>
+                    <Text
+                      style={[
+                        styles.previewMetaValue,
+                        { borderColor: themeColors.secondary },
+                      ]}
                     >
-                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colIndex]}>
-                        {toPersianDigits(idx + 1)}
-                      </Text>
-                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colDescription, styles.descriptionText]}>
-                        {row.desc || "محصول جدید"}
-                      </Text>
-                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colQuantity]}>
-                        {toPersianDigits(quantity)}
-                      </Text>
-                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colUnitPrice]}>
-                        {formatNumber(price)}
-                      </Text>
-                      <Text style={[styles.previewTd, { borderLeftColor: themeColors.border }, styles.colTotal]}>
-                        {formatNumber(quantity * price)}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
+                      {toPersianDigits(invoiceDate)}
+                    </Text>
+                  </View>
+                  <View
+                    style={styles.metaItem}
+                  >
+                    <Text style={styles.previewMetaLabel}>شماره فاکتور:</Text>
+                    <Text
+                      style={[
+                        styles.previewMetaValue,
+                        { borderColor: themeColors.secondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {toPersianDigits(invoiceNumber)}
+                    </Text>
+                  </View>
+                </LinearGradient>
 
-              <View style={[styles.previewSummary, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                <View style={styles.previewSummaryRow}>
-                  <Text style={styles.previewSummaryLabel}>جمع کل اقلام:</Text>
-                  <Text style={styles.previewSummaryValue}>{formatNumber(grandTotal)} ریال</Text>
-                </View>
-                <View style={styles.previewSummaryRow}>
-                  <Text style={styles.previewSummaryLabel}>تخفیف:</Text>
-                  <Text style={styles.previewSummaryValue}>- {formatNumber(discountAmount)} ریال</Text>
-                </View>
-                <View style={styles.previewSummaryRow}>
-                  <Text style={styles.previewSummaryLabel}>مالیات بر ارزش افزوده ({toPersianDigits(taxPercent)}٪):</Text>
-                  <Text style={styles.previewSummaryValue}>{formatNumber(taxAmount)} ریال</Text>
-                </View>
-                <View style={[styles.previewSummaryDivider, { backgroundColor: themeColors.border }]} />
-                <View style={[styles.previewTotalFinal, { backgroundColor: themeColors.light }]}>
-                  <Text style={styles.previewTotalLabel}>مبلغ نهایی قابل پرداخت:</Text>
-                  <Text style={styles.previewTotalValue}>{formatNumber(finalTotal)} ریال</Text>
-                </View>
-              </View>
-
-              <View style={[styles.amountInWords, { backgroundColor: themeColors.light, borderColor: themeColors.border }]}>
-                <Text style={styles.amountInWordsText}>{amountInWords}</Text>
-              </View>
-
-              <View style={[styles.previewNoteBox,{backgroundColor: themeColors.light,borderColor: themeColors.secondary}]}>
-                <Text style={styles.previewNoteLabel}>توضیحات:</Text>
-                <Text style={styles.previewNoteText}>{noteText}</Text>
-              </View>
-
-              <View style={styles.previewFooter}>
-                <View style={styles.footerMainRow}>
-                  <View style={styles.footerCompanyInfo} />
-                  {(sellerSeal || sellerSealTemplateId || sellerSignature) ? (
-                    <View style={styles.footerMarks}>
-                      {sellerSeal ? (
-                        <Image source={{ uri: sellerSeal }} style={styles.footerSealImage} />
-                      ) : sellerSealTemplateId ? (
-                        <CompanySeal
-                          templateId={sellerSealTemplateId}
-                          companyName={sellerName || "نام شرکت"}
-                          size={110}
-                          imageSource={SEAL_TEMPLATES.find((item) => item.id === sellerSealTemplateId)?.source}
-                        />
-                      ) : null}
-                      {sellerSignature ? (
-                        <Image source={{ uri: sellerSignature }} style={styles.footerSignatureImage} />
+                <View style={styles.previewParties}>
+                  <View
+                    style={[
+                      styles.buyerLabelBox,
+                      {
+                        backgroundColor: themeColors.buyer,
+                        borderColor: themeColors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.buyerLabel}>خریدار</Text>
+                  </View>
+                  <LinearGradient
+                    colors={themeColors.buyerGradient}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={[
+                      styles.previewBuyerBox,
+                      {
+                        borderColor: themeColors.border,
+                        alignItems:
+                          buyerAddress || buyerEconomicCode
+                            ? "center"
+                            : "flex-start",
+                      },
+                    ]}
+                  >
+                    <View style={styles.buyerMainInfo}>
+                      <Text style={styles.previewBuyerName} numberOfLines={2}>
+                        {buyerName || "وارد نشده"}
+                      </Text>
+                      {buyerAddress ? (
+                        <Text style={styles.previewBuyerDetails}>
+                          آدرس: {buyerAddress}
+                        </Text>
                       ) : null}
                     </View>
-                  ) : null}
+                    <View style={styles.buyerExtraInfo}>
+                      {buyerEconomicCode ? (
+                        <Text style={styles.previewBuyerDetails}>
+                          کد اقتصادی: {toPersianDigits(buyerEconomicCode)}
+                        </Text>
+                      ) : null}
+                      {buyerPhone ? (
+                        <Text style={styles.previewBuyerDetails}>
+                          شماره تماس: {toPersianDigits(buyerPhone)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </LinearGradient>
+                </View>
+
+                <View
+                  style={[
+                    styles.previewTable,
+                    { borderColor: themeColors.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.previewTableHeader,
+                      {
+                        backgroundColor: themeColors.tableHeader,
+                        borderBottomColor: themeColors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.previewTh,
+                        { borderLeftColor: themeColors.border },
+                        styles.colIndex,
+                      ]}
+                    >
+                      ردیف
+                    </Text>
+                    <Text
+                      style={[
+                        styles.previewTh,
+                        { borderLeftColor: themeColors.border },
+                        styles.colDescription,
+                      ]}
+                    >
+                      شرح کالا
+                    </Text>
+                    <Text
+                      style={[
+                        styles.previewTh,
+                        { borderLeftColor: themeColors.border },
+                        styles.colQuantity,
+                      ]}
+                    >
+                      تعداد
+                    </Text>
+                    <Text
+                      style={[
+                        styles.previewTh,
+                        { borderLeftColor: themeColors.border },
+                        styles.colUnitPrice,
+                      ]}
+                    >
+                      قیمت واحد (ریال)
+                    </Text>
+                    <Text
+                      style={[
+                        styles.previewTh,
+                        { borderLeftColor: themeColors.border },
+                        styles.colTotal,
+                      ]}
+                    >
+                      جمع کل (ریال)
+                    </Text>
+                  </View>
+                  {rows.map((row: any, idx: number) => {
+                    const quantity =
+                      row.quantity === "" || row.quantity === undefined
+                        ? 1
+                        : parseNumber(row.quantity) || 1;
+                    const price =
+                      row.unitPrice === "" || row.unitPrice === undefined
+                        ? 0
+                        : parseNumber(row.unitPrice) || 0;
+                    return (
+                      <View
+                        key={row.id ?? idx}
+                        style={[
+                          styles.previewTableRow,
+                          { backgroundColor: "#ffffff", borderBottomColor: themeColors.border },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.previewTd,
+                            { borderLeftColor: themeColors.border },
+                            styles.colIndex,
+                          ]}
+                        >
+                          {toPersianDigits(idx + 1)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.previewTd,
+                            { borderLeftColor: themeColors.border },
+                            styles.colDescription,
+                            styles.descriptionText,
+                          ]}
+                        >
+                          {row.desc || "محصول جدید"}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.previewTd,
+                            { borderLeftColor: themeColors.border },
+                            styles.colQuantity,
+                          ]}
+                        >
+                          {toPersianDigits(quantity)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.previewTd,
+                            { borderLeftColor: themeColors.border },
+                            styles.colUnitPrice,
+                          ]}
+                        >
+                          {formatNumber(price)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.previewTd,
+                            { borderLeftColor: themeColors.border },
+                            styles.colTotal,
+                          ]}
+                        >
+                          {formatNumber(quantity * price)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <View
+                  style={[
+                    styles.previewSummary,
+                    {
+                      backgroundColor: themeColors.light,
+                      borderColor: themeColors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.previewSummaryRow}>
+                    <Text style={styles.previewSummaryLabel}>
+                      جمع کل اقلام:
+                    </Text>
+                    <Text style={styles.previewSummaryValue}>
+                      {formatNumber(grandTotal)} ریال
+                    </Text>
+                  </View>
+                  <View style={styles.previewSummaryRow}>
+                    <Text style={styles.previewSummaryLabel}>تخفیف:</Text>
+                    <Text style={styles.previewSummaryValue}>
+                      - {formatNumber(discountAmount)} ریال
+                    </Text>
+                  </View>
+                  <View style={styles.previewSummaryRow}>
+                    <Text style={styles.previewSummaryLabel}>
+                      مالیات بر ارزش افزوده ({toPersianDigits(taxPercent)}٪):
+                    </Text>
+                    <Text style={styles.previewSummaryValue}>
+                      {formatNumber(taxAmount)} ریال
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.previewSummaryDivider,
+                      { backgroundColor: themeColors.border },
+                    ]}
+                  />
+                  <LinearGradient
+                    colors={themeColors.finalTotalGradient}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.previewTotalFinal}
+                  >
+                    <Text style={styles.previewTotalLabel}>
+                      مبلغ نهایی قابل پرداخت:
+                    </Text>
+                    <Text style={styles.previewTotalValue}>
+                      {formatNumber(finalTotal)} ریال
+                    </Text>
+                  </LinearGradient>
+                </View>
+
+                <View
+                  style={[
+                    styles.amountInWords,
+                    {
+                      backgroundColor: themeColors.light,
+                      borderColor: themeColors.border,
+                    },
+                  ]}
+                >
+                  <Text style={styles.amountInWordsText}>{amountInWords}</Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.previewNoteBox,
+                    {
+                      backgroundColor: themeColors.light,
+                      borderColor: themeColors.secondary,
+                    },
+                  ]}
+                >
+                  <Text style={styles.previewNoteLabel}>توضیحات:</Text>
+                  <Text style={styles.previewNoteText}>{noteText}</Text>
+                </View>
+
+                <View style={styles.previewFooter}>
+                  <View style={styles.footerMainRow}>
+                    <View style={styles.footerCompanyInfo} />
+                    {sellerSeal || sellerSealTemplateId || sellerSignature ? (
+                      <View style={styles.footerMarks}>
+                        {sellerSeal ? (
+                          <Image
+                            source={{ uri: sellerSeal }}
+                            style={styles.footerSealImage}
+                          />
+                        ) : sellerSealTemplateId ? (
+                          <CompanySeal
+                            templateId={sellerSealTemplateId}
+                            companyName={sellerName || "نام شرکت"}
+                            size={110}
+                            imageSource={
+                              SEAL_TEMPLATES.find(
+                                (item) => item.id === sellerSealTemplateId,
+                              )?.source
+                            }
+                          />
+                        ) : null}
+                        {sellerSignature ? (
+                          <Image
+                            source={{ uri: sellerSignature }}
+                            style={styles.footerSignatureImage}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
               </View>
-            </View>
             </Animated.View>
           </Animated.View>
         </GestureDetector>
@@ -396,7 +713,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderRadius: 28,
     borderWidth: 4,
-    borderColor: "#0f4c75",
     flexDirection: "column",
   },
   previewHeader: {
@@ -445,7 +761,7 @@ const styles = StyleSheet.create({
   },
   previewTitle: {
     fontFamily: "Vazirmatn",
-    fontSize: 32,  
+    fontSize: 32,
     color: "#0f4c75",
     textAlign: "center",
   },
@@ -497,7 +813,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(252, 254, 255, 0.6)",
+    backgroundColor: "transparent",
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 40,
@@ -505,13 +821,13 @@ const styles = StyleSheet.create({
   previewMetaLabel: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
   },
   previewMetaValue: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
     backgroundColor: "#fff",
     paddingHorizontal: 12,
@@ -541,7 +857,7 @@ const styles = StyleSheet.create({
   buyerLabel: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
   },
   previewBuyerBox: {
@@ -572,7 +888,7 @@ const styles = StyleSheet.create({
   previewBuyerName: {
     fontFamily: "Vazirmatn",
     fontSize: 22,
-    
+
     color: "#000000",
     textAlign: "right",
     flexShrink: 1,
@@ -580,7 +896,7 @@ const styles = StyleSheet.create({
   previewBuyerDetails: {
     fontFamily: "Vazirmatn",
     fontSize: 18,
-    
+
     color: "#000000",
     textAlign: "right",
     lineHeight: 26,
@@ -607,7 +923,7 @@ const styles = StyleSheet.create({
   previewTh: {
     fontFamily: "Vazirmatn",
     fontSize: 18,
-    
+
     color: "#000000",
     textAlign: "center",
     textAlignVertical: "center",
@@ -619,7 +935,7 @@ const styles = StyleSheet.create({
   previewTd: {
     fontFamily: "Vazirmatn",
     fontSize: 21,
-    
+
     color: "#000000",
     textAlign: "center",
     textAlignVertical: "center",
@@ -687,13 +1003,13 @@ const styles = StyleSheet.create({
   previewTotalLabel: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
   },
   previewTotalValue: {
     fontFamily: "Vazirmatn",
     fontSize: 26,
-    
+
     color: "#000000",
     textAlign: "left",
   },
@@ -710,7 +1026,7 @@ const styles = StyleSheet.create({
   amountInWordsText: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
     textAlign: "left",
   },
@@ -727,7 +1043,7 @@ const styles = StyleSheet.create({
   previewNoteLabel: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
     textAlign: "right",
     marginBottom: 8,
@@ -735,7 +1051,7 @@ const styles = StyleSheet.create({
   previewNoteText: {
     fontFamily: "Vazirmatn",
     fontSize: 21,
-    
+
     color: "#000000",
     textAlign: "right",
     lineHeight: 34,
@@ -756,7 +1072,7 @@ const styles = StyleSheet.create({
   footerCompanyName: {
     fontFamily: "Vazirmatn",
     fontSize: 24,
-    
+
     color: "#000000",
     backgroundColor: "#eaf6fc",
     paddingVertical: 6,
@@ -768,7 +1084,7 @@ const styles = StyleSheet.create({
   previewFooterText: {
     fontFamily: "Vazirmatn",
     fontSize: 20,
-    
+
     color: "#000000",
     textAlign: "center",
   },
