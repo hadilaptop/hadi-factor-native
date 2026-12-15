@@ -77,12 +77,12 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
     try {
       const completionKey =
         "cloudOperationCompleted:" + (account.email ?? "default");
-      const [localDataReady, completed] = await Promise.all([
-        AsyncStorage.getItem("localDriveDataInitialized"),
+      const accountReadyKey = `@hadman_factor_drive_account_ready:${encodeURIComponent(account.id)}`;
+      const [accountReady, completed] = await Promise.all([
+        AsyncStorage.getItem(accountReadyKey),
         AsyncStorage.getItem(completionKey),
       ]);
-      const isLocalDataReady =
-        localDataReady === "true" || completed === "true";
+      const isLocalDataReady = accountReady === "true" || completed === "true";
       setLocalDriveDataInitialized(isLocalDataReady);
       setCloudOperationCompleted(isLocalDataReady);
       setCloudConflictPending(false);
@@ -104,23 +104,23 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
       // Preserve local-first behavior for this device and resume the already
       // enabled automatic backup without querying Drive for existing data.
       const completionKey = `cloudOperationCompleted:${account.email ?? "default"}`;
-      const [localDataReady, completed] = await Promise.all([
-        AsyncStorage.getItem("localDriveDataInitialized"),
+      const accountReadyKey = `@hadman_factor_drive_account_ready:${encodeURIComponent(account.id)}`;
+      const [accountReady, completed] = await Promise.all([
+        AsyncStorage.getItem(accountReadyKey),
         AsyncStorage.getItem(completionKey),
       ]);
-      const isLocalDataReady =
-        localDataReady === "true" || completed === "true";
+      const isLocalDataReady = accountReady === "true" || completed === "true";
       setLocalDriveDataInitialized(isLocalDataReady);
       setCloudOperationCompleted(isLocalDataReady);
       setCloudConflictPending(false);
       if (isLocalDataReady) {
-        await AsyncStorage.setItem("localDriveDataInitialized", "true");
         await nativeDb.initializeCloudBackupSafety();
       } else {
-        await nativeDb.setCloudBackupHold(true);
+        await nativeDb.setCloudBackupHold(true, account.id);
       }
-    } catch {
-      setExportAlertModal({ show: true, title: "خطا", message: "خطا در ورود به حساب Google Drive", error: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setExportAlertModal({ show: true, title: "خطا در اتصال Google Drive", message, error: true });
     } finally {
       setGoogleBusy(false);
     }
@@ -222,8 +222,8 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
     if (action === "disconnect") {
       setGoogleBusy(true);
       try {
+        if (googleAccount?.id) await nativeDb.setCloudBackupHold(true, googleAccount.id);
         await disconnectGoogleAccount();
-        await AsyncStorage.removeItem(`cloudOperationCompleted:${googleAccount?.email ?? "default"}`);
         setCloudOperationCompleted(false);
         setGoogleAccount(null);
         setCloudConflictPending(false);
@@ -244,7 +244,7 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
           message: "لطفاً تا پایان دریافت و بازیابی اطلاعات صبر کنید.",
           loading: true,
         });
-        await nativeDb.setCloudBackupHold(true);
+        await nativeDb.setCloudBackupHold(true, googleAccount!.id);
         const snapshot = await downloadLatestDriveBackup();
         const hasBackupContent =
           snapshot.customers.length > 0 ||
@@ -256,8 +256,8 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
         if (!hasBackupContent) throw new Error("این فایل پشتیبان خالی است؛ برای جلوگیری از جایگزینی اطلاعات، بازیابی متوقف شد.");
         await nativeDb.restoreCloudSnapshot(snapshot);
         await onDataRestored();
-        await nativeDb.completeCloudRestore();
-        await AsyncStorage.setItem("localDriveDataInitialized", "true");
+        await nativeDb.completeCloudRestore(googleAccount!.id);
+        await AsyncStorage.setItem(`@hadman_factor_drive_account_ready:${encodeURIComponent(googleAccount!.id)}`, "true");
         await AsyncStorage.setItem(`cloudOperationCompleted:${googleAccount?.email ?? "default"}`, "true");
         setLocalDriveDataInitialized(true);
         setCloudConflictPending(false);
@@ -285,9 +285,9 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
           message: "لطفاً تا پایان ایجاد نسخه پشتیبان صبر کنید.",
           loading: true,
         });
-        const file = await createDriveBackup(snapshot);
-        await nativeDb.completeCloudBackup(snapshot);
-        await AsyncStorage.setItem("localDriveDataInitialized", "true");
+        const file = await createDriveBackup(snapshot, googleAccount!.id);
+        await nativeDb.completeCloudBackup(snapshot, googleAccount!.id);
+        await AsyncStorage.setItem(`@hadman_factor_drive_account_ready:${encodeURIComponent(googleAccount!.id)}`, "true");
         await AsyncStorage.setItem(`cloudOperationCompleted:${googleAccount?.email ?? "default"}`, "true");
         setLocalDriveDataInitialized(true);
         setCloudConflictPending(false);
@@ -303,7 +303,7 @@ const [exportAlertModal,setExportAlertModal]=useState<{show:boolean;title:string
       } catch (error) {
         // If auto backup was already enabled, let it resume after a failed manual upload.
         // The persistent enable flag still prevents first-time activation here.
-        await nativeDb.setCloudBackupHold(false);
+        await nativeDb.setCloudBackupHold(false, googleAccount!.id);
         setExportAlertModal({ show: true, title: "خطا", message: error instanceof Error ? error.message : "جایگزینی نسخه Drive انجام نشد.", error: true });
       } finally {
         setGoogleBusy(false);

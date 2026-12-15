@@ -60,3 +60,43 @@
 - **M1 — Root cause confirmed and change approved:** 2026-12-12.
 - **M2 — Narrow fix implemented and TypeScript validation passed:** 2026-12-12.
 - No roadmap replanning required.
+
+## 11. Current Workspace Identity Reconciliation
+- **Verified current active project root (2026-12-15):** `E:\\hadex\\hadman factor`.
+- **Existing tracker/memory identity:** Still names `Hadi Factor Native` at `E:\\hadex\\hadi factor native`.
+- **Status:** This mismatch is unresolved. Existing history above is preserved; do not assume the old root and current root are the same until project identity is reconciled.
+
+## 12. New Issue — Google Drive Sign-In Hangs
+- **Issue ID:** BUG-GDRIVE-SIGNIN-HANG
+- **Date:** 2026-12-15
+- **Severity / priority:** High; blocks Google Drive account connection.
+- **Status:** Diagnosis in progress; no application code changed.
+- **User-reported behavior:** The Google Drive connection screen remains on “در حال اتصال...” and the feature is unusable.
+- **Affected files inspected:** `src/services/googleAuth.ts`, `src/screens/GoogleDriveSettingsScreen.tsx`, `src/services/googleDrive.ts`, `app.json`, `android/app/build.gradle`, `android/app/src/main/AndroidManifest.xml`, `package.json`.
+- **Verified implementation facts:**
+  - `connectGoogleAccount()` calls `checkPlayServices()`, then `createAccount()` directly, and only calls `presentExplicitSignIn()` if that response is `noSavedCredentialFound`.
+  - The installed library is `react-native-nitro-google-signin@2.3.1`; its installed README documents the recommended cascade as `checkPlayServices()` → `signIn()` → `createAccount()` when no saved credential is found → `presentExplicitSignIn()` when still needed.
+  - The catch in `connectGoogleAccount()` discards the original exception and replaces it with a generic Persian error. The screen catch also shows only a generic error.
+  - There is no stage-level diagnostic logging or timeout around the native sign-in promises. The screen's `finally` resets `googleBusy` only after the awaited connection promise settles; an unresolved native promise therefore leaves the UI busy indefinitely.
+  - The current Android package/application ID is `ir.hadonix.hadmanfactor`. The app's display name is `Hadman Factor`. The current code passes an explicit client ID ending in `.apps.googleusercontent.com`; its Google Cloud project/type and matching Android OAuth client have not been independently verified.
+  - `app.json` does not list the `react-native-nitro-google-signin` config plugin. The library docs allow an explicit Web client ID on Android without `google-services.json`; therefore the missing JSON file alone is not established as the cause.
+  - Installed library requirements (React Native >= 0.76 and Nitro Modules >= 0.36) are met by the declared project versions (React Native 0.88.1 and Nitro Modules 0.37.2).
+- **Probable cause / confidence:** The current sign-in flow deviates from the library's documented cascade and hides the native error. The exact native stage that remains pending is not yet confirmed.
+- **Diagnostic limitation:** `adb` is not available in the active command environment, so Android Logcat could not be collected. The existing `drive-log.txt` is not readable as text in the file reader. A diagnostic command attempting to require the library through Node's ESM entrypoint failed with module-resolution error; this command is not evidence that the Android native module itself fails at runtime.
+- **Proposed next step (not yet approved for code changes):** Correct the sign-in cascade; preserve the original error code/message; add stage-specific diagnostics and a bounded timeout that returns a useful error rather than leaving the screen busy forever. Then validate with a rebuilt Android app and device-side sign-in test. Verify the Android OAuth client against package ID and the signing certificate SHA-1 used by the installed build.
+- **Untouched areas:** No app source, OAuth credentials, Google Cloud settings, user data, backup data, or signing files changed during this diagnosis.
+- **Verification still required:** Identify which native call is pending on the user's device; verify OAuth client type/project and SHA-1; rebuild and test on a real Android device.
+- **Workspace changes present before diagnosis (preserve):** `.expo/devices.json`, `src/screens/GoogleDriveSettingsScreen.tsx`, `src/services/database.ts`, `src/services/googleDrive.ts` are modified; `RELEASE_READINESS_ROADMAP.md` is untracked. These changes were not made by this diagnosis and must not be overwritten.
+
+
+## 13. Google Drive Sign-In — Implementation Update (2026-12-15)
+- **User approval:** Received for correcting the documented sign-in order, surfacing actual Google errors, and bounding native-operation wait times.
+- **Files changed:** `src/services/googleAuth.ts` and the `handleGoogleConnect` error handler in `src/screens/GoogleDriveSettingsScreen.tsx`.
+- **Sign-in sequence:** Now follows the installed library README: `checkPlayServices()` → `signIn()` → `createAccount()` when no saved credential is found → `presentExplicitSignIn()` if still needed.
+- **Diagnostics:** Preserves library error codes/messages (including `DEVELOPER_ERROR`, `PLAY_SERVICES_NOT_AVAILABLE`, `IN_PROGRESS` where provided), logs stage-specific failures without logging tokens, and displays the actual error in the screen modal.
+- **Timeouts:** Added stage-specific limits: Play Services 15s, silent sign-in 30s, interactive account selection 90s, Drive authorization 60s, token retrieval 30s. Since native UI promises cannot be cancelled by JavaScript timeout, an in-flight guard prevents overlapping native dialogs after a timeout; if the native promise remains unresolved, user is told to restart the app before retrying.
+- **Validation:** `npx tsc --noEmit` PASS (exit 0). `git diff --check` PASS.
+- **Android build:** `gradlew.bat :app:assembleDebug` was attempted and FAILED before app compilation because Gradle could not resolve `com.android.tools.build:gradle:9.2.1` from Google Maven or Maven Central. This is an environment/dependency resolution blocker; it does not establish a source-code compile failure.
+- **Device test:** Not performed. `adb` is unavailable in the active environment. No claim of successful Google sign-in on device.
+- **Preservation:** Existing user changes in `.expo/devices.json`, `src/screens/GoogleDriveSettingsScreen.tsx`, `src/services/database.ts`, `src/services/googleDrive.ts`, and `RELEASE_READINESS_ROADMAP.md` were preserved. No OAuth Cloud Console settings, package ID, keystore, user records, or backup data changed.
+- **Next action:** Resolve the Android Gradle Plugin 9.2.1 dependency availability, build a fresh development APK, install it on the phone, and test the sign-in flow. If it still fails, capture the stage-specific message and device Logcat; then verify the Android OAuth client package name and signing SHA-1 against the APK actually installed.

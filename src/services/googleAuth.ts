@@ -1,6 +1,7 @@
 import {
   GoogleOneTapSignIn,
   isCancelledResponse,
+  isErrorWithCode,
   isNoSavedCredentialFoundResponse,
   isSuccessResponse,
 } from "react-native-nitro-google-signin";
@@ -17,6 +18,7 @@ export type GoogleAccount = {
 };
 
 let configured = false;
+let nativeOperationInFlight = false;
 
 function configureGoogleSignIn(): void {
   if (configured) return;
@@ -28,6 +30,66 @@ function configureGoogleSignIn(): void {
   configured = true;
 }
 
+function getErrorMessage(error: unknown): string {
+  if (isErrorWithCode(error)) {
+    return `${error.code}: ${error.message}`;
+  }
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "خطای ناشناخته از سرویس Google دریافت شد.";
+}
+
+/**
+ * Bounds a native Google call so the settings screen cannot stay busy forever.
+ * Promise.race cannot cancel a native UI operation; keep the lock until the
+ * original native promise settles to prevent overlapping sign-in dialogs.
+ */
+async function runNativeStage<T>(
+  stage: string,
+  timeoutMs: number,
+  operation: () => Promise<T>,
+): Promise<T> {
+  if (nativeOperationInFlight) {
+    throw new Error(
+      "درخواست قبلی Google هنوز از طرف سرویس بومی پاسخ نگرفته است. برنامه را کامل ببندید و دوباره باز کنید.",
+    );
+  }
+
+  nativeOperationInFlight = true;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const nativePromise = Promise.resolve().then(operation);
+
+  nativePromise.then(
+    () => {
+      nativeOperationInFlight = false;
+    },
+    () => {
+      nativeOperationInFlight = false;
+    },
+  );
+
+  try {
+    return await Promise.race([
+      nativePromise,
+      new Promise<T>((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(
+            new Error(
+              `پس از ${Math.round(timeoutMs / 1000)} ثانیه پاسخی از سرویس Google دریافت نشد.`,
+            ),
+          );
+        }, timeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    const detail = getErrorMessage(error);
+    console.warn(`[Google Sign-In] ${stage} failed: ${detail}`);
+    throw new Error(`${stage}: ${detail}`);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 export function getConnectedGoogleAccount(): GoogleAccount | null {
   configureGoogleSignIn();
   return GoogleOneTapSignIn.getCurrentUser()?.user ?? null;
@@ -36,39 +98,76 @@ export function getConnectedGoogleAccount(): GoogleAccount | null {
 export async function connectGoogleAccount(): Promise<GoogleAccount> {
   try {
     configureGoogleSignIn();
-    await GoogleOneTapSignIn.checkPlayServices();
 
-    let response = await GoogleOneTapSignIn.createAccount();
+    await runNativeStage(
+      "بررسی Google Play Services",
+      15_000,
+      () => GoogleOneTapSignIn.checkPlayServices(),
+    );
+
+    // Follow the library's documented restore -> account picker -> explicit UI flow.
+    let response = await runNativeStage(
+      "بررسی حساب ذخیره‌شده گوگل",
+      30_000,
+      () => GoogleOneTapSignIn.signIn(),
+    );
+
     if (isNoSavedCredentialFoundResponse(response)) {
-      response = await GoogleOneTapSignIn.presentExplicitSignIn();
+      response = await runNativeStage(
+        "انتخاب حساب گوگل",
+        90_000,
+        () => GoogleOneTapSignIn.createAccount(),
+      );
     }
 
-    if (isCancelledResponse(response) || !isSuccessResponse(response)) {
-      throw new Error("خطا در ورود به حساب Google Drive");
+    if (isNoSavedCredentialFoundResponse(response)) {
+      response = await runNativeStage(
+        "ورود صریح به حساب گوگل",
+        90_000,
+        () => GoogleOneTapSignIn.presentExplicitSignIn(),
+      );
+    }
+
+    if (isCancelledResponse(response)) {
+      throw new Error("ورود به حساب گوگل توسط کاربر لغو شد.");
+    }
+
+    if (!isSuccessResponse(response)) {
+      throw new Error(
+        `Google پاسخ موفقی برای ورود برنگرداند (وضعیت: ${response.type}).`,
+      );
     }
 
     if (!response.data.user?.id) {
-      throw new Error("خطا در ورود به حساب Google Drive");
+      throw new Error("ورود انجام شد، اما شناسه حساب گوگل دریافت نشد.");
     }
 
     const hasDriveScope = response.data.scopes.includes(DRIVE_FILE_SCOPE);
     if (!hasDriveScope) {
-      const authorization = await GoogleOneTapSignIn.requestScopes([
-        DRIVE_FILE_SCOPE,
-      ]);
+      const authorization = await runNativeStage(
+        "دریافت مجوز Google Drive",
+        60_000,
+        () => GoogleOneTapSignIn.requestScopes([DRIVE_FILE_SCOPE]),
+      );
       if (!authorization.accessToken) {
-        throw new Error("خطا در ورود به حساب Google Drive");
+        throw new Error("مجوز دسترسی به Google Drive دریافت نشد.");
       }
     } else {
-      const tokens = await GoogleOneTapSignIn.getTokens();
+      const tokens = await runNativeStage(
+        "دریافت توکن Google Drive",
+        30_000,
+        () => GoogleOneTapSignIn.getTokens(),
+      );
       if (!tokens.accessToken) {
-        throw new Error("خطا در ورود به حساب Google Drive");
+        throw new Error("Google توکن دسترسی به Drive را خالی برگرداند.");
       }
     }
 
     return response.data.user;
-  } catch {
-    throw new Error("خطا در ورود به حساب Google Drive");
+  } catch (error) {
+    const message = getErrorMessage(error);
+    console.error(`[Google Sign-In] Connection failed: ${message}`);
+    throw new Error(message);
   }
 }
 

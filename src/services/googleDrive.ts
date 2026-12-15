@@ -1,4 +1,4 @@
-import { getDriveAccessToken, refreshDriveAccessToken } from "./googleAuth";
+import { getConnectedGoogleAccount, getDriveAccessToken, refreshDriveAccessToken } from "./googleAuth";
 
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
@@ -18,15 +18,25 @@ export type CloudSnapshot = {
   nextCustomerCode: string | null;
 };
 
-async function authorizedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+async function authorizedFetch(url: string, init: RequestInit = {}, expectedAccountId?: string): Promise<Response> {
+  const assertExpectedAccount = () => {
+    if (expectedAccountId && getConnectedGoogleAccount()?.id !== expectedAccountId) {
+      throw new Error("حساب Google هنگام عملیات Drive تغییر کرده است؛ عملیات متوقف شد.");
+    }
+  };
+  assertExpectedAccount();
   let token = await getDriveAccessToken();
+  assertExpectedAccount();
   const send = () => fetch(url, {
     ...init,
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
   });
+  assertExpectedAccount();
   let response = await send();
   if (response.status === 401) {
+    assertExpectedAccount();
     token = await refreshDriveAccessToken(token);
+    assertExpectedAccount();
     response = await send();
   }
   if (!response.ok) {
@@ -36,10 +46,10 @@ async function authorizedFetch(url: string, init: RequestInit = {}): Promise<Res
   return response;
 }
 
-async function ensureAppFolder(): Promise<string> {
+async function ensureAppFolder(expectedAccountId?: string): Promise<string> {
   const query = `name = '${APP_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
   const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(query)}&spaces=drive&pageSize=100&fields=files(id,name,mimeType)`;
-  const list = await authorizedFetch(listUrl);
+  const list = await authorizedFetch(listUrl, {}, expectedAccountId);
   const existing = ((await list.json()) as { files?: DriveFile[] }).files?.[0];
   if (existing?.id) return existing.id;
 
@@ -47,7 +57,7 @@ async function ensureAppFolder(): Promise<string> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: APP_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
-  });
+  }, expectedAccountId);
   const folder = (await created.json()) as DriveFile;
   if (!folder.id) throw new Error("پوشه Hadman Factor در Google Drive ساخته نشد.");
   return folder.id;
@@ -62,20 +72,20 @@ export async function testDriveConnection(): Promise<{ visibleFileCount: number 
   return { visibleFileCount: Array.isArray(result.files) ? result.files.length : 0 };
 }
 
-async function findBackupToUpdate(folderId: string): Promise<DriveFile | null> {
+async function findBackupToUpdate(folderId: string, expectedAccountId?: string): Promise<DriveFile | null> {
   const fixedQuery = `'${folderId}' in parents and name = '${BACKUP_FILE_NAME}' and trashed = false`;
   const fixedUrl = `${DRIVE_API}/files?q=${encodeURIComponent(fixedQuery)}&pageSize=10&fields=files(id,name,modifiedTime,size)`;
-  const fixedResponse = await authorizedFetch(fixedUrl);
+  const fixedResponse = await authorizedFetch(fixedUrl, {}, expectedAccountId);
   const fixed = ((await fixedResponse.json()) as { files?: DriveFile[] }).files?.[0];
   if (fixed?.id) return fixed;
 
   const legacyQuery = `'${folderId}' in parents and name contains '${BACKUP_PREFIX}' and trashed = false`;
   const legacyUrl = `${DRIVE_API}/files?q=${encodeURIComponent(legacyQuery)}&pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size)`;
-  const legacyResponse = await authorizedFetch(legacyUrl);
+  const legacyResponse = await authorizedFetch(legacyUrl, {}, expectedAccountId);
   return ((await legacyResponse.json()) as { files?: DriveFile[] }).files?.[0] ?? null;
 }
 
-export async function createDriveBackup(snapshot: CloudSnapshot): Promise<DriveFile> {
+export async function createDriveBackup(snapshot: CloudSnapshot, expectedAccountId?: string): Promise<DriveFile> {
   const hasRecords =
     snapshot.customers.length > 0 ||
     snapshot.invoices.length > 0 ||

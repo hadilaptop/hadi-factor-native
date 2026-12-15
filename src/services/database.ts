@@ -25,12 +25,22 @@ const AUTO_BACKUP_PENDING_KEY = "@hadman_factor_drive_backup_pending";
 const CLOUD_BACKUP_HOLD_KEY = "@hadman_factor_drive_backup_hold";
 const AUTO_BACKUP_ENABLED_KEY = "@hadman_factor_drive_auto_backup_enabled";
 
+const accountStorageKey = (base: string, accountId: string) => `${base}:${encodeURIComponent(accountId)}`;
+const getCurrentGoogleAccountId = (): string | null => {
+  try {
+    return getConnectedGoogleAccount()?.id ?? null;
+  } catch {
+    return null;
+  }
+};
+
 class NativeDatabaseService {
   private database: SQLite.SQLiteDatabase | null = null;
   private initialization: Promise<SQLite.SQLiteDatabase> | null = null;
   private autoBackupTimer: ReturnType<typeof setTimeout> | null = null;
   private autoBackupRunning = false;
   private autoBackupRequested = false;
+  private autoBackupAccountId: string | null = null;
 
   async getDatabase(): Promise<SQLite.SQLiteDatabase> {
     if (this.database) return this.database;
@@ -354,78 +364,93 @@ class NativeDatabaseService {
     void this.requestCloudBackup();
   }
 
-  private isGoogleDriveConnected(): boolean {
-    try {
-      return Boolean(getConnectedGoogleAccount());
-    } catch {
-      return false;
-    }
+  private isGoogleDriveConnected(accountId?: string): boolean {
+    const currentId = getCurrentGoogleAccountId();
+    return Boolean(currentId && (!accountId || currentId === accountId));
   }
 
   async initializeCloudBackupSafety(): Promise<void> {
-    let enabled = await AsyncStorage.getItem(AUTO_BACKUP_ENABLED_KEY).catch(() => null);
-    const savedHold = await AsyncStorage.getItem(CLOUD_BACKUP_HOLD_KEY).catch(() => null);
-
-    // Migrate users who completed a Drive operation before the persistent
-    // auto-backup flag was introduced.
     const account = getConnectedGoogleAccount();
-    if (enabled !== "1" && account) {
+    if (!account?.id) return;
+
+    const enabledKey = accountStorageKey(AUTO_BACKUP_ENABLED_KEY, account.id);
+    const holdKey = accountStorageKey(CLOUD_BACKUP_HOLD_KEY, account.id);
+    let enabled = await AsyncStorage.getItem(enabledKey).catch(() => null);
+    const savedHold = await AsyncStorage.getItem(holdKey).catch(() => null);
+
+    // Safe migration: only a completion marker for this exact Google account
+    // can restore its previous approval. The former device-wide flag is ignored.
+    if (enabled !== "1" && account.email) {
       const previousCompletion = await AsyncStorage.getItem(
-        "cloudOperationCompleted:" + (account.email ?? "default"),
+        "cloudOperationCompleted:" + account.email,
       ).catch(() => null);
       if (previousCompletion === "true") {
-        await AsyncStorage.setItem(AUTO_BACKUP_ENABLED_KEY, "1");
+        await AsyncStorage.setItem(enabledKey, "1");
         enabled = "1";
       }
     }
 
-    // Automatic backup stays disabled until the user completes one of the
-    // explicit Google Drive actions from Settings.
     if (enabled !== "1") {
-      if (savedHold !== "1") await this.setCloudBackupHold(true);
+      if (savedHold !== "1") await AsyncStorage.setItem(holdKey, "1");
       return;
     }
 
-    if (!this.isGoogleDriveConnected()) return;
-
-    // A previously approved setup remains active across app restarts.
-    if (savedHold !== "0") await this.setCloudBackupHold(false);
+    if (!this.isGoogleDriveConnected(account.id)) return;
+    if (savedHold !== "0") await AsyncStorage.setItem(holdKey, "0");
     await this.retryPendingCloudBackup();
   }
 
-  async setCloudBackupHold(hold: boolean): Promise<void> {
-    await AsyncStorage.setItem(CLOUD_BACKUP_HOLD_KEY, hold ? "1" : "0");
-    if (hold) {
+  async setCloudBackupHold(hold: boolean, accountId = getCurrentGoogleAccountId()): Promise<void> {
+    if (!accountId) return;
+    await AsyncStorage.setItem(
+      accountStorageKey(CLOUD_BACKUP_HOLD_KEY, accountId),
+      hold ? "1" : "0",
+    );
+    if (hold && (this.autoBackupAccountId === accountId || !this.autoBackupAccountId)) {
       if (this.autoBackupTimer) clearTimeout(this.autoBackupTimer);
       this.autoBackupTimer = null;
       this.autoBackupRequested = false;
+      this.autoBackupAccountId = null;
     }
   }
 
-  async releaseCloudBackupHold(): Promise<void> {
-    await this.setCloudBackupHold(false);
+  async releaseCloudBackupHold(accountId = getCurrentGoogleAccountId()): Promise<void> {
+    await this.setCloudBackupHold(false, accountId);
   }
 
-  async isCloudBackupHoldActive(): Promise<boolean> {
-    const hold = await AsyncStorage.getItem(CLOUD_BACKUP_HOLD_KEY).catch(() => null);
+  async isCloudBackupHoldActive(accountId = getCurrentGoogleAccountId()): Promise<boolean> {
+    if (!accountId) return true;
+    const hold = await AsyncStorage.getItem(
+      accountStorageKey(CLOUD_BACKUP_HOLD_KEY, accountId),
+    ).catch(() => null);
     return hold !== "0";
   }
 
-  async completeCloudRestore(): Promise<void> {
-    await AsyncStorage.setItem(AUTO_BACKUP_ENABLED_KEY, "1");
-    await AsyncStorage.removeItem(AUTO_BACKUP_PENDING_KEY);
-    await this.setCloudBackupHold(false);
+  async completeCloudRestore(accountId = getCurrentGoogleAccountId()): Promise<void> {
+    if (!accountId || !this.isGoogleDriveConnected(accountId)) {
+      throw new Error("حساب Google هنگام تکمیل بازیابی تغییر کرده است.");
+    }
+    await AsyncStorage.setItem(accountStorageKey(AUTO_BACKUP_ENABLED_KEY, accountId), "1");
+    await AsyncStorage.removeItem(accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId));
+    await this.setCloudBackupHold(false, accountId);
   }
 
-  async completeCloudBackup(uploadedSnapshot: {
-    customers: JsonRecord[];
-    invoices: JsonRecord[];
-    payments: JsonRecord[];
-    settings: Record<string, string>;
-    nextCustomerCode: string | null;
-  }): Promise<void> {
-    await AsyncStorage.setItem(AUTO_BACKUP_ENABLED_KEY, "1");
-    await this.setCloudBackupHold(false);
+  async completeCloudBackup(
+    uploadedSnapshot: {
+      customers: JsonRecord[];
+      invoices: JsonRecord[];
+      payments: JsonRecord[];
+      settings: Record<string, string>;
+      nextCustomerCode: string | null;
+    },
+    accountId = getCurrentGoogleAccountId(),
+  ): Promise<void> {
+    if (!accountId || !this.isGoogleDriveConnected(accountId)) {
+      throw new Error("حساب Google هنگام تکمیل پشتیبان‌گیری تغییر کرده است.");
+    }
+    const enabledKey = accountStorageKey(AUTO_BACKUP_ENABLED_KEY, accountId);
+    await AsyncStorage.setItem(enabledKey, "1");
+    await this.setCloudBackupHold(false, accountId);
     const currentSnapshot = await this.exportCloudSnapshot();
     const getContent = (snapshot: typeof currentSnapshot | typeof uploadedSnapshot) =>
       JSON.stringify({
@@ -440,51 +465,88 @@ class NativeDatabaseService {
       await this.requestCloudBackup();
       return;
     }
-    await AsyncStorage.removeItem(AUTO_BACKUP_PENDING_KEY);
+    await AsyncStorage.removeItem(accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId));
   }
 
   async requestCloudBackup(): Promise<void> {
-    const enabled = await AsyncStorage.getItem(AUTO_BACKUP_ENABLED_KEY).catch(() => null);
-    if (enabled !== "1") return;
+    const accountId = getCurrentGoogleAccountId();
+    if (!accountId) return;
+    const enabled = await AsyncStorage.getItem(
+      accountStorageKey(AUTO_BACKUP_ENABLED_KEY, accountId),
+    ).catch(() => null);
+    if (enabled !== "1" || !this.isGoogleDriveConnected(accountId)) return;
 
-    await AsyncStorage.setItem(AUTO_BACKUP_PENDING_KEY, "1").catch(() => undefined);
-    const hold = await AsyncStorage.getItem(CLOUD_BACKUP_HOLD_KEY).catch(() => null);
-    if (hold !== "0") return;
+    const pendingKey = accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId);
+    const holdKey = accountStorageKey(CLOUD_BACKUP_HOLD_KEY, accountId);
+    await AsyncStorage.setItem(pendingKey, "1").catch(() => undefined);
+    const hold = await AsyncStorage.getItem(holdKey).catch(() => null);
+    if (hold !== "0" || !this.isGoogleDriveConnected(accountId)) return;
+
     this.autoBackupRequested = true;
-    if (!this.isGoogleDriveConnected()) return;
+    this.autoBackupAccountId = accountId;
     if (this.autoBackupRunning) return;
 
     if (this.autoBackupTimer) clearTimeout(this.autoBackupTimer);
     this.autoBackupTimer = setTimeout(() => {
       this.autoBackupTimer = null;
-      void this.flushAutomaticBackup();
+      void this.flushAutomaticBackup(accountId);
     }, 1800);
   }
 
   async retryPendingCloudBackup(): Promise<void> {
-    const pending = await AsyncStorage.getItem(AUTO_BACKUP_PENDING_KEY).catch(() => null);
-    if (pending === "1" && this.isGoogleDriveConnected()) {
+    const accountId = getCurrentGoogleAccountId();
+    if (!accountId) return;
+    const pending = await AsyncStorage.getItem(
+      accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId),
+    ).catch(() => null);
+    if (pending === "1" && this.isGoogleDriveConnected(accountId)) {
       await this.requestCloudBackup();
     }
   }
 
-  private async flushAutomaticBackup(): Promise<void> {
-    const hold = await AsyncStorage.getItem(CLOUD_BACKUP_HOLD_KEY).catch(() => null);
-    if (hold !== "0" || this.autoBackupRunning || !this.isGoogleDriveConnected()) return;
+  private async flushAutomaticBackup(accountId: string): Promise<void> {
+    const hold = await AsyncStorage.getItem(
+      accountStorageKey(CLOUD_BACKUP_HOLD_KEY, accountId),
+    ).catch(() => null);
+    if (
+      hold !== "0" ||
+      this.autoBackupRunning ||
+      !this.isGoogleDriveConnected(accountId)
+    ) return;
+
     this.autoBackupRunning = true;
     try {
       do {
         this.autoBackupRequested = false;
+        if (!this.isGoogleDriveConnected(accountId)) break;
         const snapshot = await this.exportCloudSnapshot();
-        await createDriveBackup(snapshot);
-      } while (this.autoBackupRequested && this.isGoogleDriveConnected());
+        if (!this.isGoogleDriveConnected(accountId)) break;
+        await createDriveBackup(snapshot, accountId);
+      } while (
+        this.autoBackupRequested &&
+        this.autoBackupAccountId === accountId &&
+        this.isGoogleDriveConnected(accountId)
+      );
 
-      await AsyncStorage.removeItem(AUTO_BACKUP_PENDING_KEY);
+      if (this.isGoogleDriveConnected(accountId)) {
+        await AsyncStorage.removeItem(
+          accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId),
+        );
+      }
     } catch {
-      await AsyncStorage.setItem(AUTO_BACKUP_PENDING_KEY, "1").catch(() => undefined);
+      await AsyncStorage.setItem(
+        accountStorageKey(AUTO_BACKUP_PENDING_KEY, accountId),
+        "1",
+      ).catch(() => undefined);
     } finally {
       this.autoBackupRunning = false;
-      if (this.autoBackupRequested && this.isGoogleDriveConnected()) {
+      const requestedAccountId = this.autoBackupAccountId;
+      this.autoBackupAccountId = null;
+      if (
+        this.autoBackupRequested &&
+        requestedAccountId &&
+        this.isGoogleDriveConnected(requestedAccountId)
+      ) {
         await this.requestCloudBackup();
       }
     }
