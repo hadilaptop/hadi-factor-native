@@ -100,3 +100,12 @@
 - **Device test:** Not performed. `adb` is unavailable in the active environment. No claim of successful Google sign-in on device.
 - **Preservation:** Existing user changes in `.expo/devices.json`, `src/screens/GoogleDriveSettingsScreen.tsx`, `src/services/database.ts`, `src/services/googleDrive.ts`, and `RELEASE_READINESS_ROADMAP.md` were preserved. No OAuth Cloud Console settings, package ID, keystore, user records, or backup data changed.
 - **Next action:** Resolve the Android Gradle Plugin 9.2.1 dependency availability, build a fresh development APK, install it on the phone, and test the sign-in flow. If it still fails, capture the stage-specific message and device Logcat; then verify the Android OAuth client package name and signing SHA-1 against the APK actually installed.
+
+## 14. Google Drive — Always Show Account Picker (2026-12-15)
+- **Issue:** The Google Drive sign-in button could return a single previously authorized account without displaying the device's account picker.
+- **Verified cause:** The installed `react-native-nitro-google-signin` source documents Android `signIn()` as Credential Manager for authorized accounts only, while `createAccount()` is the interactive flow that can show all Google accounts on the device. The current `connectGoogleAccount()` called `signIn()` first and only called `createAccount()` when no saved credential was found.
+- **User approval:** Approved changing the connection button to open the account picker directly.
+- **Implemented:** In `src/services/googleAuth.ts`, removed the initial `signIn()` call from `connectGoogleAccount()`; it now calls `createAccount()` directly after Play Services validation. The explicit sign-in fallback, Drive scope authorization, token retrieval, timeout handling, and error reporting remain intact.
+- **Verification:** Changed source read back successfully. `npx tsc --noEmit` passed (exit code 0).
+- **Not verified yet:** Actual account picker behavior on the Android device; no device runtime test was available in this operation.
+- **Untouched:** Google OAuth client configuration, package/application ID, signing keys, stored Google session, Drive data/backups, and unrelated application files.

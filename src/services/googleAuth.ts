@@ -105,20 +105,14 @@ export async function connectGoogleAccount(): Promise<GoogleAccount> {
       () => GoogleOneTapSignIn.checkPlayServices(),
     );
 
-    // Follow the library's documented restore -> account picker -> explicit UI flow.
+    // This button must let the user choose among all Google accounts on the device.
+    // Do not call signIn() first: its Android path only considers previously
+    // authorized accounts and can silently return one account without showing the picker.
     let response = await runNativeStage(
-      "بررسی حساب ذخیره‌شده گوگل",
-      30_000,
-      () => GoogleOneTapSignIn.signIn(),
+      "انتخاب حساب گوگل",
+      90_000,
+      () => GoogleOneTapSignIn.createAccount(),
     );
-
-    if (isNoSavedCredentialFoundResponse(response)) {
-      response = await runNativeStage(
-        "انتخاب حساب گوگل",
-        90_000,
-        () => GoogleOneTapSignIn.createAccount(),
-      );
-    }
 
     if (isNoSavedCredentialFoundResponse(response)) {
       response = await runNativeStage(
