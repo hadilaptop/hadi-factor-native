@@ -48,6 +48,7 @@ async function runNativeStage<T>(
   stage: string,
   timeoutMs: number,
   operation: () => Promise<T>,
+  logTiming = false,
 ): Promise<T> {
   if (nativeOperationInFlight) {
     throw new Error(
@@ -56,6 +57,8 @@ async function runNativeStage<T>(
   }
 
   nativeOperationInFlight = true;
+  const startedAt = Date.now();
+  if (logTiming) console.info("[Google Sign-In] " + stage + " started");
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const nativePromise = Promise.resolve().then(operation);
 
@@ -69,7 +72,7 @@ async function runNativeStage<T>(
   );
 
   try {
-    return await Promise.race([
+    const result = await Promise.race([
       nativePromise,
       new Promise<T>((_, reject) => {
         timeout = setTimeout(() => {
@@ -81,9 +84,11 @@ async function runNativeStage<T>(
         }, timeoutMs);
       }),
     ]);
+    if (logTiming) console.info("[Google Sign-In] " + stage + " completed in " + (Date.now() - startedAt) + "ms");
+    return result;
   } catch (error) {
     const detail = getErrorMessage(error);
-    console.warn(`[Google Sign-In] ${stage} failed: ${detail}`);
+    console.warn(`[Google Sign-In] ${stage} failed: ${detail}` + (logTiming ? ` after ${Date.now() - startedAt}ms` : ""));
     throw new Error(`${stage}: ${detail}`);
   } finally {
     if (timeout) clearTimeout(timeout);
@@ -103,6 +108,7 @@ export async function connectGoogleAccount(): Promise<GoogleAccount> {
       "بررسی Google Play Services",
       15_000,
       () => GoogleOneTapSignIn.checkPlayServices(),
+      true,
     );
 
     // This button must let the user choose among all Google accounts on the device.
@@ -112,7 +118,9 @@ export async function connectGoogleAccount(): Promise<GoogleAccount> {
       "انتخاب حساب گوگل",
       90_000,
       () => GoogleOneTapSignIn.createAccount(),
+      true,
     );
+    console.info("[Google Sign-In] createAccount response type: " + response.type);
 
     if (isNoSavedCredentialFoundResponse(response)) {
       response = await runNativeStage(

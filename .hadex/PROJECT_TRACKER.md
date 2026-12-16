@@ -109,3 +109,11 @@
 - **Verification:** Changed source read back successfully. `npx tsc --noEmit` passed (exit code 0).
 - **Not verified yet:** Actual account picker behavior on the Android device; no device runtime test was available in this operation.
 - **Untouched:** Google OAuth client configuration, package/application ID, signing keys, stored Google session, Drive data/backups, and unrelated application files.
+
+## 15. Google Drive Account Picker Timing Diagnostics (2026-12-16)nt Picker Timing Diagnostics (2026-12-16)
+- **User-reported clarification:** The intermittent delay occurs at the initial account-picker stage after pressing the Google Drive sign-in button. Once the account list appears and an account is selected, the remaining connection flow completes.
+- **User approval:** Approved adding diagnostic timing logs for Play Services validation and the interactive account-picker call, plus the account-picker response type. No sign-in flow or OAuth changes approved.
+- **Changed file:** `src/services/googleAuth.ts` only.
+- **Diagnostics added:** Start and completion timing for `checkPlayServices()` and `createAccount()`; elapsed time is also included in failures/timeouts for those stages; logs include only the `createAccount` response type. No email, account ID, ID token, access token, refresh token, or other account data is logged.
+- **Unchanged:** Sign-in order, account-picker method, fallback behavior, Drive scopes, token handling, screen UI, OAuth configuration, package ID, signing files, local data, and Drive backups.
+- **Verification:** Source read-back confirms the diagnostic instrumentation. `npx tsc --noEmit` and `git diff --check` PASS (exit code 0). Real-device account-picker timing test is pending.
