@@ -31,6 +31,7 @@ import AnimatedScrollWrapper, {
 } from "../components/AnimatedScrollWrapper";
 import InvoicePreview from "./InvoicePreview";
 import { getInvoices, saveInvoice } from "../storage/invoiceStorage";
+import { getNextCustomerCode } from "../storage/customerStorage";
 
 import CustomText from "../components/CustomText";
 import CustomTextInput from "../components/CustomTextInput";
@@ -96,6 +97,7 @@ const CustomDropdown = ({
 export default function InvoiceScreen({
   onNavigate = (screen: string) => {},
   onInvoiceSaved,
+  onCustomerSaved,
   initialCustomer = null,
   invoiceToEdit = null,
   initialMode = null,
@@ -118,11 +120,20 @@ export default function InvoiceScreen({
   const [showExportMenu, setShowExportMenu] = useState<"share" | "save" | null>(
     null,
   );
-  const [exportAlert, setExportAlert] = useState({
+  const [exportAlert, setExportAlert] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    success?: boolean;
+    error?: boolean;
+    confirm?: boolean;
+    confirmText?: string;
+    cancelText?: string;
+    onConfirm?: () => void;
+  }>({
     visible: false,
     title: "",
     message: "",
-    success: false,
   });
   const invoiceCaptureRef = useRef<React.ComponentRef<typeof View>>(null);
   const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);
@@ -427,45 +438,179 @@ export default function InvoiceScreen({
     invoiceToEdit?.number,
   ]);
 
+  const saveInvoiceRecord = async (
+    customerId: string | number,
+    numberToSave: string | number,
+  ) => {
+    const invoice = {
+      id: invoiceToEdit?.id ?? `invoice-${Date.now()}`,
+      customerId,
+      type: invoiceType,
+      number: numberToSave,
+      date: invoiceDate,
+      amount: finalTotal,
+      discountAmount,
+      taxPercent,
+      taxAmount,
+      note: noteText,
+      items: rows,
+      createdAt: invoiceToEdit?.createdAt ?? new Date().toISOString(),
+      buyerName,
+      buyerPhone,
+      buyerEconomicCode,
+      buyerAddress,
+      sellerName,
+      sellerPhone,
+      sellerAddress,
+      sellerEconomicCode,
+      sellerLogo,
+      sellerSeal,
+      sellerSealTemplateId,
+      sellerSignature,
+    };
+
+    const success = await saveInvoice(invoice);
+    if (success) {
+      onInvoiceSaved?.(invoice);
+      handleClose();
+      return true;
+    }
+
+    setExportAlert({
+      visible: true,
+      title: "خطا در ذخیره فاکتور",
+      message: "ذخیره فاکتور انجام نشد. لطفاً دوباره تلاش کنید.",
+      error: true,
+    });
+    return false;
+  };
+
+  const getNextInvoiceNumberForCustomer = async (customerCode: number) => {
+    const savedInvoices = await getInvoices();
+    const isSales = invoiceType === "فاکتور فروش" || invoiceType === "فاکتور";
+    const pattern = isSales ? /\/(\d+)$/ : /\/b\/(\d+)$/i;
+    let highestNumber = isSales ? 100 : 500;
+
+    for (const item of savedInvoices) {
+      if (!String(item.number).startsWith(`${customerCode}/`)) continue;
+      const itemIsSales =
+        item.type === "فاکتور فروش" || item.type === "فاکتور";
+      if (itemIsSales !== isSales) continue;
+
+      const match = String(item.number).match(pattern);
+      if (match) highestNumber = Math.max(highestNumber, Number(match[1]));
+    }
+
+    const nextNumber = highestNumber + 1;
+    return isSales
+      ? `${customerCode}/${nextNumber}`
+      : `${customerCode}/b/${nextNumber}`;
+  };
+
+  const handleCreateCustomerAndSaveInvoice = async () => {
+    setIsSaving(true);
+    try {
+      if (typeof onCustomerSaved !== "function") {
+        setExportAlert({
+          visible: true,
+          title: "خطا در ثبت مشتری",
+          message: "امکان ثبت مشتری در این صفحه فراهم نیست. لطفاً دوباره تلاش کنید.",
+          error: true,
+        });
+        return;
+      }
+
+      const customerCode = await getNextCustomerCode();
+      const newCustomer = {
+        id: Date.now(),
+        customerCode,
+        name: buyerName.trim(),
+        address: buyerAddress,
+        phone: buyerPhone,
+        economicCode: buyerEconomicCode,
+      };
+
+      const newInvoiceNumber =
+        await getNextInvoiceNumberForCustomer(customerCode);
+
+      const customerSaved = await onCustomerSaved(newCustomer);
+      if (customerSaved === false) {
+        setExportAlert({
+          visible: true,
+          title: "خطا در ثبت مشتری",
+          message: "مشتری ذخیره نشد؛ بنابراین فاکتور هم ذخیره نشد.",
+          error: true,
+        });
+        return;
+      }
+      setSelectedCustomerId(String(newCustomer.id));
+      setInvoiceNumber(newInvoiceNumber);
+
+      // اگر ذخیره فاکتور ناموفق شود، مشتری ثبت‌شده باقی می‌ماند
+      // و با تلاش مجدد، فاکتور به همان مشتری متصل خواهد شد.
+      await saveInvoiceRecord(newCustomer.id, newInvoiceNumber);
+    } catch (err) {
+      console.error("Failed to create customer and save invoice:", err);
+      setExportAlert({
+        visible: true,
+        title: "خطا",
+        message: "ثبت مشتری یا ذخیره فاکتور با مشکل مواجه شد. لطفاً دوباره تلاش کنید.",
+        error: true,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleSaveToDatabase = async () => {
     if (!selectedCustomerId && !buyerName.trim()) return;
 
+    if (!invoiceToEdit && !selectedCustomerId) {
+      const normalizedBuyerName = buyerName.trim().toLocaleLowerCase();
+      const duplicateCustomer = customers.find(
+        (customer: any) =>
+          customer.name?.trim().toLocaleLowerCase() === normalizedBuyerName,
+      );
+
+      if (duplicateCustomer) {
+        setExportAlert({
+          visible: true,
+          title: "نام تکراری",
+          message: `مشتری با نام «${buyerName.trim()}» قبلاً ثبت شده است. لطفاً همان مشتری را از فهرست انتخاب کنید.`,
+          error: true,
+        });
+        return;
+      }
+
+      setExportAlert({
+        visible: true,
+        title: "ثبت مشتری جدید",
+        message: `مشتری «${buyerName.trim()}» هنوز ثبت نشده است. آیا می‌خواهید مشتری ثبت شود و فاکتور هم ذخیره شود؟`,
+        confirm: true,
+        confirmText: " ثبت مشتری ",
+        cancelText: "انصراف",
+        onConfirm: () => {
+          setExportAlert((current) => ({ ...current, visible: false }));
+          void handleCreateCustomerAndSaveInvoice();
+        },
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const invoice = {
-        id: invoiceToEdit?.id ?? `invoice-${Date.now()}`,
-        customerId: selectedCustomerId ?? `manual-${Date.now()}`,
-        type: invoiceType,
-        number: invoiceNumber,
-        date: invoiceDate,
-        amount: finalTotal,
-        discountAmount,
-        taxPercent,
-        taxAmount,
-        note: noteText,
-        items: rows,
-        createdAt: invoiceToEdit?.createdAt ?? new Date().toISOString(),
-        buyerName,
-        buyerPhone,
-        buyerEconomicCode,
-        buyerAddress,
-        sellerName,
-        sellerPhone,
-        sellerAddress,
-        sellerEconomicCode,
-        sellerLogo,
-        sellerSeal,
-        sellerSealTemplateId,
-        sellerSignature,
-      };
-
-      const success = await saveInvoice(invoice);
-      if (success) {
-        onInvoiceSaved?.(invoice);
-        handleClose();
-      }
+      await saveInvoiceRecord(
+        selectedCustomerId ?? `manual-${Date.now()}`,
+        invoiceNumber,
+      );
     } catch (err) {
       console.error("Failed to save invoice:", err);
+      setExportAlert({
+        visible: true,
+        title: "خطا در ذخیره فاکتور",
+        message: "ذخیره فاکتور انجام نشد. لطفاً دوباره تلاش کنید.",
+        error: true,
+      });
     } finally {
       setIsSaving(false);
     }
@@ -1297,6 +1442,12 @@ export default function InvoiceScreen({
         title={exportAlert.title}
         message={exportAlert.message}
         success={exportAlert.success}
+        error={exportAlert.error}
+        confirm={exportAlert.confirm}
+        confirmText={exportAlert.confirmText}
+        cancelText={exportAlert.cancelText}
+        confirmButtonColor="#12a35d"
+        onConfirm={exportAlert.onConfirm}
         onClose={() =>
           setExportAlert((current) => ({ ...current, visible: false }))
         }

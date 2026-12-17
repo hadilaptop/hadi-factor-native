@@ -1,4 +1,5 @@
 import React from "react";
+import { formatNumber } from "../utils/numberUtils";
 import { LinearGradient } from "expo-linear-gradient";
 import CompanySeal from "../components/CompanySeal";
 import { SEAL_TEMPLATES } from "../constants/sealCatalog";
@@ -25,16 +26,6 @@ const toPersianDigits = (str: string | number) => {
   if (str === null || str === undefined) return "";
   const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
   return str.toString().replace(/\d/g, (x) => persianDigits[parseInt(x, 10)]);
-};
-
-const formatNumber = (num: number | string) => {
-  if (!num) return "";
-  const cleanNum = num
-    .toString()
-    .replace(/,/g, "")
-    .replace(/[۰-۹]/g, (c) => "0123456789"[c.charCodeAt(0) - 1776]);
-  if (isNaN(Number(cleanNum)) || cleanNum === "") return "";
-  return toPersianDigits(Number(cleanNum).toLocaleString("en-US"));
 };
 
 const parseNumber = (str: string | number) => {

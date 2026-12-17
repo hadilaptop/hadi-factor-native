@@ -117,3 +117,81 @@
 - **Diagnostics added:** Start and completion timing for `checkPlayServices()` and `createAccount()`; elapsed time is also included in failures/timeouts for those stages; logs include only the `createAccount` response type. No email, account ID, ID token, access token, refresh token, or other account data is logged.
 - **Unchanged:** Sign-in order, account-picker method, fallback behavior, Drive scopes, token handling, screen UI, OAuth configuration, package ID, signing files, local data, and Drive backups.
 - **Verification:** Source read-back confirms the diagnostic instrumentation. `npx tsc --noEmit` and `git diff --check` PASS (exit code 0). Real-device account-picker timing test is pending.
+
+## 16. Hadman Factor — Current Workspace Follow-up (2026-12-16)
+
+### TASK-001 — Google Drive multi-account backup test
+- **User-confirmed result:** The user signed into Google account A and created a backup, signed out, signed into account B and created another backup successfully. The user confirmed the backups are stored in the Drive belonging to each respective account.
+- **Conclusion:** Manual backup destination separation for the two accounts is user-confirmed. Automatic background backup behavior after account switching has not been separately measured and is not claimed as device-verified.
+- **Data safety:** No real customer, invoice, payment, image, local database, or Drive backup data was altered by this review.
+
+### TASK-002 — Customer profile image persistence diagnosis
+- **Date:** 2026-12-16
+- **Status:** Narrow persistence fix implemented; TypeScript and diff checks pass; real-device lifecycle verification pending.
+- **Expanded user-approved scope:** All user-selected image assets, not only customer profile photos: customer avatars; payment attachments; invoice seller logo, seal, and signature; company logo, seal, and signature settings. Template seal IDs are not image files and remain unchanged.
+- **Files inspected:** `src/components/ImageUpload.tsx`, `src/screens/AccountScreen.tsx`, `App.tsx`, `src/storage/customerStorage.ts`, `src/storage/paymentStorage.ts`, `src/screens/CustomerPayment.tsx`, `src/screens/SettingsScreen.tsx`, `src/screens/InvoiceScreen.tsx`, `src/services/database.ts`.
+- **Verified flow:** `ImageUpload` defaults `encodeBase64` to `false` and passes `asset.uri` to `onChange`. `AccountScreen` stores that value as `profilePreview` and includes it as `customerData.avatar`. `App.tsx` passes the customer directly to `saveCustomer`; `customerStorage.saveCustomer` calls `nativeDb.upsert` without image normalization of its own.
+- **Root cause:** `NativeDatabaseService.normalizeRecordImages()` only calls `persistImage()` when an image value starts with `data:image/`. It does not call `persistImage()` for a `file://` URI. Although `persistImage()` already contains logic to copy a `file://` source outside `FileSystem.documentDirectory` into permanent app storage, the customer save path does not reach that branch for picker URIs. The customer avatar can therefore retain a temporary picker/cache URI.
+- **Implemented fix:** In `NativeDatabaseService.normalizeRecordImages()`, route both `data:image/` and `file://` values through the existing `persistImage()` helper for the image fields already defined per record type: customer `avatar`; invoice `sellerLogo`, `sellerSeal`, `sellerSignature`; payment `attachment`. `persistImage()` copies external picker/cache `file://` URIs into `FileSystem.documentDirectory` and leaves already-permanent paths unchanged. Company settings images (`companyLogo`, `companySeal`, `companySignature`) already call `persistImage()` in `SettingsScreen.handleSave()` and required no change. No UI, schema, or existing record contents were rewritten.
+- **Verification performed:** Source read-back confirmed the new `file://` branch in `normalizeRecordImages()`. `npx tsc --noEmit` PASS (exit 0; 10.3 seconds). `git diff --check` PASS (exit 0); Git emitted only LF-to-CRLF working-copy warnings for the modified Markdown/TS files.
+- **Runtime verification pending:** On the Android device, select a fresh test image separately for a customer avatar, payment attachment, company logo, company seal, company signature, and invoice seller logo/seal/signature as applicable. Save, close/reopen the app, verify each image remains visible, and optionally remove only the original gallery copy to confirm the app-owned copy persists. Do not delete/overwrite real customer or financial records; use test records only.
+- **Backup/restore verification:** After the local persistence test, use only an isolated test dataset for Backup/Restore. Existing real Drive backups and database records were not touched.
+- **Git state before implementation:** Only `.hadex/PROJECT_TRACKER.md` and `RELEASE_READINESS_ROADMAP.md` were modified by the prior documentation updates; no pre-existing application-code changes were present. `src/services/database.ts` is now the sole application source file changed in this task.
+- **Data safety:** No existing customer, invoice, payment, settings, image file, local database, or Drive backup was deleted or overwritten by this code edit.
+
+### TASK-002 — User runtime result (2026-12-16)
+- **User-confirmed:** The user reported that after deleting the tested image's original copy from the phone, the image remained visible in Hadman Factor.
+- **Conclusion:** Gallery-source deletion did not break the tested image's app-owned copy. This is a successful user-reported runtime check for the image tested; it does not independently verify every image category (customer avatar, payment attachment, company logo/seal/signature, and invoice seller logo/seal/signature).
+- **Remaining verification:** If release-level evidence is required, repeat the same lifecycle test with isolated test images for each image category. Do not delete any real business images or records.
+
+### TASK-003 — Zero formatting diagnosis (2026-12-16)
+- **Status:** Implemented after explicit user approval on 2026-12-16; static and focused formatter tests passed. Real-device/UI verification remains pending.
+- **Confirmed root cause in `src/utils/numberUtils.ts`:** `formatNumber` begins with `if (!num) return "";`, so numeric `0` is treated as empty and returned as a blank string. String `"0"` is truthy and follows the numeric formatting path, producing Persian zero.
+- **Additional confirmed duplicate:** `src/screens/InvoicePreview.tsx` contains a separate local `formatNumber` with the same falsy guard, so changing only the shared utility would leave zero values blank in invoice preview.
+- **Additional zero-suppressing guards:** `src/components/InvoiceComponent.tsx` and `src/components/ProformaComponent.tsx` use `it.unitPrice` truthiness checks, which treat numeric zero as missing and show a dash. These components are rendered by `src/screens/CustomerLedger.tsx`.
+- **Shared consumers inspected:** `InvoiceItemsList`, `InvoiceScreen`, `PaymentComponent`, `InvoiceComponent`, `ProformaComponent`, `CustomerFullStatement`, and `InvoicePreview`. `CustomerFullStatement` already has `formatCellNumber()` and an explicit zero balance branch; its date-filter behavior remains outside scope and must not be changed.
+- **Intentional behavior left untouched in diagnosis:** `CustomerPayment` clears a zero payment amount and rejects amounts less than or equal to zero; this is payment validation, not a display-only formatting defect.
+- **Legacy references:** Search found no source import/reference to the legacy file names `boilerplateFiles` or `invoicePrinter`; no edits are proposed there.
+- **Baseline verification:** `npx tsc --noEmit` passed (exit 0, 11.7 seconds). `package.json` has no test script or dedicated unit-test framework.
+- **Git state observed before any TASK-003 source change:** `.expo/devices.json`, `.hadex/PROJECT_TRACKER.md`, `.hadex/memory/PROJECT_MEMORY.md`, `RELEASE_READINESS_ROADMAP.md`, and `src/services/database.ts` were already modified. No TASK-003 target source file appeared in `git status --short`; preserve all existing changes.
+- **Implemented scope:** (1) `src/utils/numberUtils.ts` now treats only `null`, `undefined`, and empty string as empty, so numeric `0` formats as Persian zero; (2) `src/screens/InvoicePreview.tsx` imports the shared formatter and its duplicate local formatter was removed; (3) `src/components/InvoiceComponent.tsx` and `src/components/ProformaComponent.tsx` now distinguish a numeric unit price of zero from missing/null/empty values.
+- **Verification:** `npx tsc --noEmit` passed (exit 0, 11.1 seconds); `git diff --check` passed; a focused Node test transpiled and executed the actual `numberUtils.ts` source and passed 9 cases: numeric zero, string zero, empty string, null, undefined, negative number, decimal, Persian-digit input, and large number.
+- **Runtime status:** No APK/build was created and no physical-device UI test has been performed yet. User should verify zero values in invoice entry, invoice preview, customer ledger invoice/proforma rows, and any relevant payment display before marking runtime verification complete.
+- **Scope preserved:** Payment validation, quantity-zero calculations (TASK-004), CustomerFullStatement date filtering, existing data, database schema, and unrelated UI/formatting were not changed.
+
+## 17. ثبت مشتری جدید هنگام ذخیره فاکتور (2026-12-16)
+- **شناسه:** FEATURE-INV-NEW-CUSTOMER
+- **وضعیت:** پیاده‌سازی انجام شد؛ TypeScript و diff-check موفق؛ تست واقعی روی گوشی باقی است.
+- **درخواست کاربر:** وقتی در صفحه صدور فاکتور گزینه «مشتری جدید» فعال است و نام خریدار وارد شده، با زدن دکمه سبز ذخیره ابتدا تأیید گرفته شود؛ با «ثبت» مشتری در فهرست مشتری‌ها ثبت و فاکتور نیز به همان مشتری متصل و ذخیره شود؛ با «انصراف» هیچ‌کدام ذخیره نشوند.
+- **تشخیص قبل از تغییر:** InvoiceScreen.tsx برای مشتری بدون انتخاب، شناسه موقت manual-... می‌ساخت و فقط فاکتور را ذخیره می‌کرد؛ مشتری جدید در جدول مشتری‌ها ثبت نمی‌شد.
+- **فایل‌های تغییرکرده:** src/screens/InvoiceScreen.tsx و App.tsx.
+- **شرح پیاده‌سازی:**
+  1. با ذخیره فاکتور جدید در حالت مشتری جدید، اگر نام مشتری تکراری نباشد، Alert دوگزینه‌ای «ثبت» و «انصراف» نمایش داده می‌شود.
+  2. «انصراف» فقط پنجره را می‌بندد و هیچ ذخیره‌ای انجام نمی‌دهد.
+  3. «ثبت» کد مشتری را با getNextCustomerCode() می‌گیرد و مشتری را با نام، آدرس، تلفن و کد اقتصادی واردشده از مسیر callback جدید onCustomerSaved در App ثبت می‌کند.
+  4. پس از ثبت موفق مشتری، شماره فاکتور برای کد همان مشتری محاسبه می‌شود و شناسه واقعی مشتری در فاکتور ذخیره می‌شود.
+  5. اگر نامی مشابه مشتری موجود باشد، از ثبت مشتری تکراری جلوگیری و پیام انتخاب مشتری موجود نمایش داده می‌شود.
+  6. اگر مشتری ذخیره شود ولی ذخیره فاکتور شکست بخورد، مشتری حذف نمی‌شود؛ در فرم همان مشتری انتخاب می‌شود تا کاربر بتواند ذخیره فاکتور را دوباره امتحان کند.
+  7. ویرایش فاکتورهای موجود و مسیر ذخیره فاکتور با مشتری انتخاب‌شده، مشمول پنجره جدید نمی‌شوند.
+- **تست‌ها:** npx tsc --noEmit موفق؛ git diff --check موفق. هشدارهای LF-to-CRLF ویندوز، خطای diff نیستند.
+- **تست دستگاه:** هنوز انجام نشده؛ باید حالت مشتری جدید، تأیید، انصراف، مشتری تکراری و نمایش مشتری ثبت‌شده در فهرست بررسی شود.
+- **محدودیت:** ذخیره مشتری و فاکتور دو عملیات جدا هستند و تراکنش اتمیک مشترک ندارند؛ در صورت شکست ذخیره فاکتور پس از ثبت مشتری، مشتری باقی می‌ماند و با تلاش مجدد فاکتور به همان مشتری وصل می‌شود.
+- **حفاظت داده:** هیچ رکورد واقعی، فاکتور، پرداخت، تصویر، دیتابیس یا Backup موجودی در این تغییر دستکاری نشد.
+- **وضعیت Git قبل از این کار:** تغییرات قبلی کاربر در فایل‌های .expo/devices.json، .hadex/PROJECT_TRACKER.md، .hadex/memory/PROJECT_MEMORY.md، RELEASE_READINESS_ROADMAP.md و سورس‌های قبلی حفظ شدند؛ reset/clean/checkout/commit/push انجام نشد.
+- **هشدارهای توسعه Hadex:** فایل هشدار خارج از محدوده workspace فعال است و با read_file قابل دسترسی نبود؛ وضعیت هشدارها قابل بررسی نشد.
+
+## 18. بررسی عمیق قفل شدن Google Sign-In (2026-12-16)
+- **وضعیت:** بررسی کد و پیکربندی انجام شد؛ علت نهایی روی دستگاه هنوز به دلیل نبود اتصال ADB اثبات نشده است. هیچ فایل برنامه‌ای در این بررسی تغییر نکرد.
+- **رفتار جدید گزارش‌شده:** هنگام انتخاب حساب، کل صفحه برنامه پاسخ‌گو نمی‌ماند و هیچ پنجره انتخاب حسابی برای کاربر قابل مشاهده نیست.
+- **لاگ دستگاه:** `checkPlayServices()` در 82ms کامل شده است. مرحله `createAccount()` شروع شده و پس از 2570ms، `AppState` به `background` تغییر کرده؛ در لاگ ارسالی هیچ resolve/reject یا timeout ثبت نشده است.
+- **یافته قطعی در کد کتابخانه نصب‌شده 2.3.1:** `GoogleSignInController.createAccount()` فقط Credential Manager را اجرا نمی‌کند؛ پس از دریافت Credential، `getGoogleCredential()`، تابع `enrichWithServerAuthCode()` را اجرا می‌کند. چون برنامه در `configure()` مقدار `scopes: [DRIVE_FILE_SCOPE]` را می‌فرستد، این تابع بلافاصله `GoogleSignInAuthorizationHelper.authorize()` را نیز فراخوانی می‌کند. بنابراین مرحله جاوااسکریپت با عنوان «انتخاب حساب گوگل» دو عملیات Native مجزا (انتخاب Credential و مجوز Drive) را در یک Promise پنهان کرده است.
+- **یافته قطعی در کد Native:** `GoogleSignInAuthorizationHelper.authorize()` ممکن است برای مجوزهای نیازمند رضایت، یک PendingIntent را با `startIntentSenderForResult` اجرا کند و تا دریافت `onActivityResult` معلق بماند. اگر callback برنگردد، Promise بیرونی نیز resolve نمی‌شود. این مسیر یک مظنون مهم است، اما هنوز ثابت نشده که در گوشی کاربر همان مسیر اجرا می‌شود.
+- **تفسیر لاگ:** تغییر AppState به `background` با رفتن Activity/رابط سیستمی Credential Manager یا مجوزدهی سازگار است؛ به‌تنهایی ثابت نمی‌کند کدام UI باز شده یا چرا دیده نمی‌شود. چون فقط دکمه اتصال در React غیرفعال می‌شود ولی کاربر می‌گوید تمام دکمه‌ها پاسخ نمی‌دهند، مشکل احتمالاً فراتر از state محلی `googleBusy` است و باید چرخه Activity/Native و پاسخ UI سیستم بررسی شود.
+- **پیکربندی بررسی‌شده:** package ID در `app.json` و Gradle هر دو `ir.hadonix.hadmanfactor` هستند؛ `MainActivity` از `ReactActivity` استاندارد Expo استفاده می‌کند و override غیرمعمولی برای `onActivityResult` ندارد؛ کتابخانه به‌صورت autolink در Gradle پیکربندی شده است. کد صریحاً Web client ID را می‌فرستد، پس نبود Google Services JSON به‌تنهایی علت اثبات‌شده نیست.
+- **نسخه‌ها:** `react-native-nitro-google-signin@2.3.1`، React Native 0.88.1 و Nitro Modules ^0.37.2 در پروژه اعلام شده‌اند؛ نیازمندی اعلام‌شده کتابخانه (RN >=0.76 و Nitro >=0.36) برآورده می‌شود. `npx expo install --check` هشت ناسازگاری/نسخه قدیمی را گزارش کرد: @expo/metro-runtime، expo، expo-dev-client، expo-file-system، expo-sharing، expo-sqlite، expo-status-bar و react-native. این موارد باید در برنامه نگهداری بررسی شوند، اما هنوز علت مستقیم هنگ Google Sign-In محسوب نمی‌شوند.
+- **تست‌ها:** `npx tsc --noEmit` موفق (exit 0). `git diff --check` موفق (exit 0؛ فقط هشدارهای تبدیل LF/CRLF). `npx expo install --check` با exit 1 و فهرست 8 نسخه مورد انتظار متفاوت پایان یافت.
+- **محدودیت تست Native:** ADB از مسیر SDK موجود اجرا شد، اما `adb devices` هیچ دستگاه متصلی نشان نداد. تلاش برای `gradlew.bat :app:dependencies --configuration debugRuntimeClasspath` قبل از resolve وابستگی‌های برنامه متوقف شد، چون `com.android.tools.build:gradle:9.2.1` از Google Maven/Maven Central پیدا نشد. در نتیجه Logcat و بررسی runtime Native هنوز ممکن نیست.
+- **Git state:** پیش از این بررسی، تغییرات موجود در .expo/devices.json، .hadex/PROJECT_TRACKER.md، .hadex/memory/PROJECT_MEMORY.md، App.tsx، RELEASE_READINESS_ROADMAP.md، InvoiceComponent.tsx، ProformaComponent.tsx، InvoicePreview.tsx، InvoiceScreen.tsx، database.ts، googleAuth.ts و numberUtils.ts وجود داشتند. همه حفظ شدند؛ reset/clean/checkout یا تغییر سورس انجام نشد.
+- **گام تشخیصی پیشنهادی، هنوز اجرا نشده:** جداسازی درخواست انتخاب حساب از مجوز Drive تا هرکدام Promise و لاگ مستقل داشته باشند؛ سپس ثبت Native Logcat در زمان وقوع هنگ. این کار پیش از هر اصلاح باید با تأیید کاربر انجام شود.
+- **یافته جانبی در Google Drive (مستقل از هنگ انتخاب حساب):** تابع `createDriveBackup(snapshot, expectedAccountId)` شناسه حساب مورد انتظار را به `ensureAppFolder()`، `findBackupToUpdate()` و فراخوانی‌های `authorizedFetch()` منتقل نمی‌کند؛ در نتیجه guard تغییر حساب در این مسیر عملاً فعال نیست. این نقص می‌تواند هنگام تغییر حساب در میانه عملیات، کنترل مقصد بکاپ را تضعیف کند. هنوز اصلاح نشده و خارج از علت اثبات‌نشده هنگ انتخاب حساب است.
+

@@ -286,6 +286,7 @@ export default function App() {
             initialCustomer={selectedCustomer}
             customers={customers}
             onInvoiceSaved={handleSaveInvoice}
+            onCustomerSaved={handleSaveCustomer}
             invoiceToEdit={selectedInvoice}
             initialMode={invoiceMode}
           />

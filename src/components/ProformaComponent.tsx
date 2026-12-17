@@ -36,7 +36,7 @@ export default function ProformaComponent({ item, styles }: ProformaComponentPro
               {toPersianDigits(typeof it === "object" ? it.quantity : "1")}
             </CustomText>
             <CustomText style={[styles.miniCell, { flex: 2, textAlign: "left" }]}>
-              {typeof it === "object" && it.unitPrice
+              {it !== null && typeof it === "object" && it.unitPrice !== null && it.unitPrice !== undefined && it.unitPrice !== ""
                 ? toPersianDigits(formatNumber(it.unitPrice))
                 : "-"}
             </CustomText>

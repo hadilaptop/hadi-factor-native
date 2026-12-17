@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import {
   GoogleOneTapSignIn,
   isCancelledResponse,
@@ -58,16 +59,42 @@ async function runNativeStage<T>(
 
   nativeOperationInFlight = true;
   const startedAt = Date.now();
-  if (logTiming) console.info("[Google Sign-In] " + stage + " started");
+  const log = (message: string) => {
+    if (logTiming) {
+      console.info(`[Google Sign-In] ${stage} ${message} at ${Date.now() - startedAt}ms`);
+    }
+  };
+
+  log("started; AppState=" + String(AppState.currentState));
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const subscriptions = logTiming
+    ? [
+        AppState.addEventListener("change", (state) => {
+          log("AppState changed to " + state);
+        }),
+        AppState.addEventListener("focus", () => {
+          log("AppState focus");
+        }),
+        AppState.addEventListener("blur", () => {
+          log("AppState blur");
+        }),
+      ]
+    : [];
+
   const nativePromise = Promise.resolve().then(operation);
 
   nativePromise.then(
     () => {
       nativeOperationInFlight = false;
+      log(timedOut ? "native promise resolved AFTER timeout" : "native promise resolved");
     },
-    () => {
+    (error) => {
       nativeOperationInFlight = false;
+      log(
+        (timedOut ? "native promise rejected AFTER timeout: " : "native promise rejected: ") +
+          getErrorMessage(error),
+      );
     },
   );
 
@@ -76,6 +103,8 @@ async function runNativeStage<T>(
       nativePromise,
       new Promise<T>((_, reject) => {
         timeout = setTimeout(() => {
+          timedOut = true;
+          log("JS timeout FIRED; AppState=" + String(AppState.currentState));
           reject(
             new Error(
               `پس از ${Math.round(timeoutMs / 1000)} ثانیه پاسخی از سرویس Google دریافت نشد.`,
@@ -84,14 +113,16 @@ async function runNativeStage<T>(
         }, timeoutMs);
       }),
     ]);
-    if (logTiming) console.info("[Google Sign-In] " + stage + " completed in " + (Date.now() - startedAt) + "ms");
+    log("completed; response received");
     return result;
   } catch (error) {
     const detail = getErrorMessage(error);
-    console.warn(`[Google Sign-In] ${stage} failed: ${detail}` + (logTiming ? ` after ${Date.now() - startedAt}ms` : ""));
+    log("failed: " + detail);
     throw new Error(`${stage}: ${detail}`);
   } finally {
     if (timeout) clearTimeout(timeout);
+    subscriptions.forEach((subscription) => subscription.remove());
+    log("diagnostic listeners removed");
   }
 }
 
@@ -116,7 +147,7 @@ export async function connectGoogleAccount(): Promise<GoogleAccount> {
     // authorized accounts and can silently return one account without showing the picker.
     let response = await runNativeStage(
       "انتخاب حساب گوگل",
-      90_000,
+      30_000,
       () => GoogleOneTapSignIn.createAccount(),
       true,
     );

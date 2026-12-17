@@ -227,7 +227,10 @@ class NativeDatabaseService {
 
     for (const field of imageFields) {
       const value = normalized[field];
-      if (typeof value === "string" && value.startsWith("data:image/")) {
+      if (
+        typeof value === "string" &&
+        (value.startsWith("data:image/") || value.startsWith("file://"))
+      ) {
         normalized[field] = await this.persistImage(value);
       }
     }

@@ -7,7 +7,7 @@ export const toPersianDigits = (str: string | number) => {
 };
 
 export const formatNumber = (num: number | string) => {
-  if (!num) return "";
+  if (num === null || num === undefined || num === "") return "";
   const cleanNum = num
     .toString()
     .replace(/,/g, "")
