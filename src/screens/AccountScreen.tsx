@@ -123,9 +123,25 @@ export default function AccountScreen({
       avatar: profilePreview,
     };
 
-    const success = await onSave(customerData);
-    if (success !== false) {
-      onNavigate("customers");
+    try {
+      const success = await onSave(customerData);
+      if (success !== false) {
+        onNavigate("customers");
+        return;
+      }
+
+      setAlertModal({
+        show: true,
+        title: "خطا در ذخیره اطلاعات",
+        message: "ذخیره اطلاعات مشتری انجام نشد. لطفاً دوباره تلاش کنید.",
+      });
+    } catch (error) {
+      console.error("خطا در ذخیره مشتری از صفحه حساب:", error);
+      setAlertModal({
+        show: true,
+        title: "خطا در ذخیره اطلاعات",
+        message: "ذخیره اطلاعات مشتری انجام نشد. لطفاً دوباره تلاش کنید.",
+      });
     }
   };
 

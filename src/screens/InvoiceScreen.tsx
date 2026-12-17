@@ -326,7 +326,7 @@ export default function InvoiceScreen({
   };
 
   const grandTotal = rows.reduce((acc: number, row: any) => {
-    const q = parseNumber(row.quantity) || 1;
+    const q = row.quantity === "" ? 1 : parseNumber(row.quantity);
     const p = parseNumber(row.unitPrice) || 0;
     return acc + q * p;
   }, 0);
@@ -966,7 +966,7 @@ export default function InvoiceScreen({
                       <CustomText style={styles.labelSm}>
                         جمع:{" "}
                         {formatNumber(
-                          (parseNumber(row.quantity) || 1) *
+                          (row.quantity === "" ? 1 : parseNumber(row.quantity)) *
                             (parseNumber(row.unitPrice) || 0),
                         )}{" "}
                         ریال
