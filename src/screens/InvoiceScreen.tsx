@@ -19,6 +19,7 @@ import {
   parseNumber,
   convertNumberToPersianWords,
 } from "../utils/numberUtils";
+import { calculateInvoiceTotals } from "../utils/invoiceCalculations";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -325,17 +326,14 @@ export default function InvoiceScreen({
     onNavigate(returnScreen);
   };
 
-  const grandTotal = rows.reduce((acc: number, row: any) => {
-    const q = row.quantity === "" ? 1 : parseNumber(row.quantity);
-    const p = parseNumber(row.unitPrice) || 0;
-    return acc + q * p;
-  }, 0);
-
-  const discountAmount = Math.max(0, parseNumber(discountInput) || 0);
-  const taxPercent = Math.max(0, parseNumber(taxPercentInput) || 0);
-  const taxableBase = Math.max(0, grandTotal - discountAmount);
-  const taxAmount = Math.round((taxableBase * taxPercent) / 100);
-  const finalTotal = taxableBase + taxAmount;
+  const {
+    grandTotal,
+    discountAmount,
+    taxPercent,
+    taxableBase,
+    taxAmount,
+    finalTotal,
+  } = calculateInvoiceTotals(rows, discountInput, taxPercentInput);
 
   const addRow = () => {
     if (rows.length < MAX_ROWS) {

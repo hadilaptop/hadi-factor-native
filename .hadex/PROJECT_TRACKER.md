@@ -243,3 +243,83 @@
 - **Untouched:** Application screens/business logic, database/data, Google sign-in/Drive code, signing credentials/configuration, GitHub workflows, and user data. No local APK/AAB build, commit, push, reset, clean, or checkout was performed.
 - **Remaining verification:** Install a GitHub Actions build on a real device and inspect launcher icon cropping, adaptive mask appearance, and splash screen on startup. Thus TASK-008 is implementation-complete and technically config-verified, but not device-accepted yet.
 - **Next roadmap item:** TASK-009 — Android permissions and OS backup policy audit.
+
+## 23. TASK-011 — Test execution update (2026-12-18)
+- **Verified current project identity:** Active workspace is E:\\ and the selected project is E:\\hadex\\hadman factor. The tracker header still identifies the historical path E:\\hadex\\hadi factor native; preserve prior history and reconcile the header in a separate documentation-only update.
+- **Test command:** `npm test -- --ci`; working directory: current project root.
+- **Result before new tests:** PASS — 1 suite, 8 tests.
+- **New test file:** `src/utils/__tests__/migrationValidation.test.ts`; covers absent legacy data, valid records, empty/corrupt/non-array input, invalid and duplicate IDs, invoice items shape, and current-vs-legacy payment precedence.
+- **Result after new tests:** PASS — 2 suites, 19 tests, 0 failures.
+- **Static validation:** `npx tsc --noEmit` PASS (exit 0).
+- **Financial calculation coverage gap:** grandTotal, discountAmount, taxableBase, taxAmount, and finalTotal are currently inline derived values in `src/screens/InvoiceScreen.tsx`; there is no isolated production calculation function to test directly. A proper test seam would require extracting the existing calculations into a pure utility without changing behavior. No such application-code refactor has been performed; prepare a narrow proposal before doing so.
+- **Confirmed Google Drive account-guard gap (revalidated in current source):** `createDriveBackup(snapshot, expectedAccountId)` calls `ensureAppFolder()` and `findBackupToUpdate(folderId)` without the expected account ID, and its PATCH/POST upload calls omit the ID too. The helpers support the parameter, but the backup call chain does not propagate it. This is a confirmed code-path defect/risk; no live Drive operation or code fix was attempted.
+- **Scope:** Only the new automated test file was added. No application logic, user data, database, images, Drive backups, signing configuration, build artifacts, Git history, commit, or push was changed.
+
+## 22. TASK-011 — Numeric test scope correction (2026-12-18)
+- **User-confirmed correction:** Hadman Factor does not require decimal-number support. Decimal values are outside the application's required input/test scope; earlier wording that included decimals is superseded.
+- **Changed test file:** `src/utils/__tests__/numberUtils.test.ts`; removed the two decimal-parsing TODO cases and the decimal-formatting test. Kept coverage for zero, negative integers, Persian digits, grouping separators, invalid input, and integer formatting.
+- **Verification:** `npm test -- --ci` PASS; 1 suite passed, 8 tests passed, 0 TODO, 0 failures.
+- **Application logic:** Untouched. `parseInt` is not treated as a defect for the integer-only requirement.
+- **Other changes:** `RELEASE_READINESS_ROADMAP.md` and `.hadex/memory/PROJECT_MEMORY.md` updated to reflect the latest user decision. No APK/AAB build, commit, or push was performed.
+
+## 24. TASK-011 — Invoice calculation extraction and tests (2026-12-18)
+- **User approval:** Explicit approval received to extract existing invoice calculations into a pure utility for direct testing, preserving behavior.
+- **Production files changed:** `src/utils/invoiceCalculations.ts` (new pure calculation function and types); `src/screens/InvoiceScreen.tsx` (imports the utility and consumes its returned totals instead of inline formulas).
+- **Test file added:** `src/utils/__tests__/invoiceCalculations.test.ts`; 9 cases cover row multiplication, empty quantity defaulting to one, explicit zero quantity, discount-before-tax, tax rounding, non-negative taxable base, clamping negative discount/tax inputs, Persian digits, and empty rows.
+- **Behavior preservation:** Retained the original formulas and exact empty-quantity condition (`quantity === ""`); no decimal support was added. Inputs continue to use existing `parseNumber`.
+- **Test type fix:** Added explicit `@jest/globals` imports to the new calculation tests and migration tests. Existing numeric test already had explicit imports.
+- **Verification:** `npm test -- --ci` PASS — 3 suites, 28 tests, 0 failures. `npx tsc --noEmit` PASS — exit 0 after the explicit Jest imports.
+- **No APK/AAB build, commit, push, database/data changes, external Google Drive calls, or signing changes.**
+- **Remaining TASK-011 coverage:** Save/restore, customer-invoice-payment relationships, full SQLite integration, image persistence, and Google Drive account-switch protection still require dedicated tests.
+
+## TASK-011 — Storage wrapper and relationship tests (2026-12-18)
+
+- **Verified test run:** `npm test -- --ci && npx tsc --noEmit` completed with exit code 0.
+- **Results:** 4 Jest suites passed; 35 tests passed; TypeScript check passed.
+- **New test file:** `src/utils/__tests__/storage.test.ts`.
+- **Coverage added:** customer list save/restore and add; invoice save/restore; payment save/restore; payment image-attachment persistence; matching customer IDs retained across related invoice and payment records.
+- **Implementation scope:** Tests mock the database adapter and Expo file-system boundary. They verify storage-layer delegation and record shape; they do not yet prove on-device SQLite durability, actual foreign-key enforcement, process-restart recovery, or real file-system persistence.
+- **Failed intermediate verification preserved:** The first combined run had all 35 Jest tests passing but TypeScript failed because Jest globals were not explicitly imported; after importing from `@jest/globals`, TypeScript reported one mock typing issue; after correcting the mock, the final combined command passed.
+- **No application behavior changes:** Only the new test file was added and refined in this checkpoint. Existing user modifications remain untouched. No APK/AAB build, commit, or push was performed.
+- **Next:** Add tests around the actual SQLite adapter using a supported isolated test database or extracted pure persistence logic, then cover snapshot restore rollback and image URI recovery without touching user data.
+
+## TASK-011 — SQLite and restore diagnosis (2026-12-18)
+
+- Re-ran the existing suite after removing an unsuccessful experimental test file: **4 suites / 35 tests passed**; `npx tsc --noEmit` also exited successfully.
+- Inspected `src/services/database.ts`: SQLite initialization enables foreign keys; `invoice_items.invoice_id` references `invoices.id` with `ON DELETE CASCADE`. Customer references in invoices and payments are stored as columns/indexes but are not declared foreign keys. Whether this is a defect depends on the intended customer-deletion/history policy; do not change without confirmation.
+- Snapshot restore validates schema version, arrays, settings types, and record ID primitive types before database access; it refuses backups with no recoverable content. However, the current validator accepts empty-string IDs and does not validate `nextCustomerCode` as a valid integer string. These are candidate validation gaps; no production fix made.
+- The restore process captures a previous snapshot and settings, applies the database snapshot in a SQLite transaction, and attempts rollback if settings restoration fails. This flow has not yet been integration-tested against a real SQLite engine.
+- Local test dependencies include `expo-sqlite` only; no `sql.js`, `sqlite3`, or `better-sqlite3` package is installed. A first attempt to add a direct unit test around the database singleton failed because the singleton import was undefined in the Jest test environment; the experimental test file was removed. It is not counted in the suite.
+- **No application logic was modified.** No dependency installed, no APK/AAB build, commit, or push.
+- Next: decide whether to add a supported in-memory SQLite test adapter or run an on-device Expo SQLite test harness; also obtain approval before tightening restore validation or changing customer-reference deletion behavior.
+
+## TASK-011 — SQLite integration adapter and restore rollback verification (2026-12-18)
+
+- **Approved scope:** Prepare a test-only SQLite environment and verify migration, foreign-key cascade, transaction rollback, and restore rollback without changing application behavior.
+- **Verified environment:** Local Node.js is v24.22.1 and its built-in `node:sqlite` module successfully opened an in-memory SQLite database. The existing GitHub Actions workflow uses Node.js 22; no additional package was installed and the workflow was not changed in this checkpoint.
+- **Test-only files added:**
+  - `src/utils/__tests__/expoSqliteTestAdapter.ts`: in-memory SQLite-backed adapter for the subset of the Expo SQLite API used by `NativeDatabaseService`, plus controlled AsyncStorage behavior for failure injection.
+  - `src/utils/__tests__/node-sqlite.d.ts`: minimal local TypeScript declarations for Node's built-in `node:sqlite`; no `@types/node` dependency added.
+  - `src/utils/__tests__/databaseSqlite.integration.test.ts`: integration coverage against the actual SQLite engine through the test adapter.
+- **Covered behavior:** legacy AsyncStorage data migration into SQLite; foreign-key pragma enabled; deleting an invoice cascades to its invoice items; a forced invoice-item insert failure rolls back the parent invoice write; and a forced settings-write failure during cloud restore restores the prior SQLite records and settings.
+- **Resolver finding:** Jest's default extension order selected the sibling `database.js` mock instead of `database.ts` for an extensionless test import. The integration test now explicitly loads `database.ts`. Expo Metro's active default `sourceExts` were inspected and confirmed to order `ts`/ `tsx` before `js`, so this Jest-only resolution issue does not establish a production Metro resolution defect.
+- **Verification:** `npm test -- --ci && npx tsc --noEmit` — PASS; 5 suites, 36 tests passed; TypeScript exited 0.
+- **Failed attempts preserved:** Initial test runs resolved the old JavaScript mock and returned an undefined `nativeDb`; the first type-check also found missing local declarations for `node:sqlite` and an overly narrow test fixture. The test import and declarations/fixture were corrected; the final combined run passed.
+- **Limitations:** The adapter executes SQL and transaction behavior on a real Node SQLite engine, but does not execute Expo's native bridge. Device-side verification with the Expo native SQLite module remains open. This test does not yet verify actual device file persistence or the Google Drive account-switch guard.
+- **Untouched:** No production application logic, dependency versions, package scripts, GitHub workflow, database/user data, image files, signing material, APK/AAB, Git commit, or push was changed in this checkpoint.
+
+## TASK-011 — Image persistence assessment (2026-12-18)
+
+- **Scope:** Read-only inspection of image selection, storage, and retrieval paths; no image files or application logic changed.
+- **Shared selection UI:** `src/components/ImageUpload.tsx` is used by AccountScreen, CustomerPayment, and SettingsScreen. It uses Expo ImagePicker. Unless `encodeBase64` is enabled, it passes the picker cache URI to the caller. CustomerPayment explicitly enables Base64; the account and settings controls use the default URI path.
+- **Customer avatar path:** AccountScreen passes the selected avatar to App's `saveCustomer`, which delegates to `customerStorage` and then `nativeDb.upsert`; database image normalization processes the customer `avatar` field.
+- **Payment attachment path:** CustomerPayment uses `encodeBase64`; `paymentStorage.persistAttachment` writes data-URI content to `FileSystem.documentDirectory` before `nativeDb.upsert`. The database normalizer recognizes the app-owned URI and does not copy it a second time. This helper duplicates some Base64-write behavior already present in `nativeDb.persistImage`.
+- **Company settings path:** SettingsScreen calls `nativeDb.persistImage` for company logo, seal, and signature before saving their URIs to AsyncStorage.
+- **Invoice image fields:** `nativeDb.normalizeRecordImages` handles invoice `sellerLogo`, `sellerSeal`, and `sellerSignature`; customer `avatar`; and payment `attachment`. `getAll` re-normalizes these fields when records are loaded and updates the stored payload if the URI changes.
+- **Confirmed risk / candidate defect:** `nativeDb.persistImage` checks an external `file://` URI with `getInfoAsync`; if the source no longer exists, it returns the original URI unchanged. Consequently a stale ImagePicker cache URI can remain in the database and still fail to render. This is a verified code path; user-visible occurrence and desired failure behavior are not yet device-verified. No production fix made.
+- **Current test gap:** Existing storage tests assert that a payment data URI is converted to an app-document URI, but their FileSystem mock does not verify copied file content, file existence, or retrieval of customer/invoice image fields. No restart/device-level image persistence test exists.
+- **Pre-edit Git state:** `git status --short` showed only the already-known TASK-011 changes: workflow, tracker/memory/roadmap, package files, InvoiceScreen, test directory, and invoiceCalculations helper. No image-persistence production file was modified during this assessment.
+- **Implemented test-only coverage:** added `src/utils/__tests__/imageFileSystemTestAdapter.ts` and `src/utils/__tests__/imagePersistence.test.ts`; strengthened `src/utils/__tests__/storage.test.ts` to assert the exact Base64 payload and encoding passed to FileSystem. Tests cover Base64 writes, copying existing external picker files into app-owned storage, preserving already app-owned URIs, SQLite save/retrieval for customer avatar, invoice logo/seal/signature, and payment attachment, and the current behavior when a picker source file is missing.
+- **Verification:** `npm test -- --ci && npx tsc --noEmit` — PASS; 6 suites and 39 tests passed; TypeScript exited 0. `git diff --check` also passed. The focused image/storage run passed 2 suites and 10 tests.
+- **Limitations:** File operations are validated through an in-memory test adapter; this does not prove persistence after an actual Android app restart or across device storage cleanup. The stale-source URI behavior is now documented by a test, not fixed.
+- **Untouched:** No production application logic, dependencies, app settings, user image files, database contents, signing material, GitHub workflow, APK/AAB, Git commit, or push changed in this image-testing checkpoint.

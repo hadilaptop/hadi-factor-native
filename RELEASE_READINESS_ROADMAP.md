@@ -211,7 +211,7 @@
 ### P2 — تست، حریم خصوصی و پاک‌سازی انتشار
 
 #### TASK-011 — ایجاد/تکمیل تست‌های خودکار برای منطق حساس
-- **وضعیت:** در جست‌وجوی قبلی تست اختصاصی و پیکربندی Jest/Vitest/Playwright شناسایی نشد.
+- **وضعیت:** مرحله اول انجام شد؛ Jest و jest-expo برای Expo SDK 58 راه‌اندازی و تست‌های پایه عددی اجرا شدند. پوشش Storage/SQLite، محاسبات مالی و Google Drive هنوز تکمیل نشده است.
 - **بررسی:** ابزار تست سازگار با Expo/React Native و ساختار فعلی انتخاب شود؛ پیش از نصب وابستگی جدید، ضرورت و سازگاری سنجیده شود.
 - **اولویت تست‌ها:** توابع عددی، محاسبه مبلغ ردیف و جمع فاکتور، تخفیف/مالیات، ذخیره و بازیابی، مهاجرت SQLite، رابطه مشتری/فاکتور/پرداخت، مدیریت تصاویر و وضعیت Backup حساب Google.
 - **طرح اجرا:** ابتدا تست‌های واحد برای توابع خالص و مالی؛ سپس تست‌های Storage/SQLite با دیتابیس آزمایشی؛ در پایان سناریوهای یکپارچه و دستگاه.
@@ -314,7 +314,7 @@
 | TASK-008 | اصلاح‌شده؛ تنظیمات Expo و منابع Native به‌روزرسانی و بررسی فنی موفق؛ تست ظاهری گوشی باقی است |
 | TASK-009 | اصلاح اولیه Manifest انجام شد؛ تأیید merged Release و تست دستگاه باقی است |
 | TASK-010 | باز — امضای Release تأیید نشده |
-| TASK-011 | باز — تست خودکار اختصاصی پیدا نشد |
+| TASK-011 | در حال انجام — زیرساخت Jest فعال؛ ۸ تست پایه موفق؛ پوشش بخش‌های حساس باقی است. اعشار خارج از محدوده نیازمندی است. |
 | TASK-012 | باز — سیاست حریم خصوصی/اطلاعات بازار پیدا نشد |
 | TASK-013 | باز — پاک‌سازی نهایی نیازمند ارجاع‌سنجی |
 | TASK-014 | باز — تست جامع گوشی انجام نشده |
@@ -382,3 +382,44 @@
 - تست روی دستگاه انجام نشده است؛ بررسی برش آیکون، ماسک Adaptive Icon و Splash واقعی پس از ساخت GitHub Actions باقی است.
 - فایل‌های اصلی کاربر، mipmapهای از قبل تغییرکرده، سورس صفحات، دیتابیس، تنظیمات Google، امضا و workflowها دست‌نخورده ماندند. APK/AAB محلی ساخته نشد.
 - **نقطه ادامه:** TASK-008 از نظر تنظیمات و فایل‌های پروژه اصلاح‌شده است؛ پس از تست ظاهری گوشی نهایی می‌شود. سپس TASK-009 طبق ترتیب نقشه راه آغاز شود.
+
+### پیشرفت TASK-011 — مرحله اول در 2026-12-18
+
+- **فایل‌های تغییرکرده:**
+  - `package.json`: اسکریپت `npm test --runInBand` و تنظیم Jest با preset برابر `jest-expo`.
+  - `package-lock.json`: ثبت وابستگی‌های توسعه‌ای تست.
+  - `src/utils/__tests__/numberUtils.test.ts`: تست‌های اولیه توابع عددی.
+  - `.github/workflows/build-apk.yml`: اجرای تست‌ها پس از `npm ci` و پیش از Setup Java و ساخت APK.
+- **نسخه‌های نصب‌شده:** `jest-expo@58.0.17`، `jest@30.5.2` و `@types/jest@30.0.0`؛ بررسی وابستگی‌ها با `npm ls` موفق بود.
+- **نتیجه اجرای اولیه (اکنون superseded):** `npm test -- --ci`؛ ۱ مجموعه تست، ۹ تست موفق و ۲ تست TODO. آن TODOها برای اعشار بودند و با اصلاح محدوده نیازمندی حذف شدند.
+- **نتیجه اجرای فعلی پس از اصلاح محدوده:** `npm test -- --ci` موفق؛ ۱ مجموعه تست، ۸ تست موفق، بدون TODO و بدون شکست.
+- **توضیح محدوده:** اعشار جزو نیازمندی برنامه نیست. استفاده فعلی از `parseInt` برای اعداد صحیح، به‌خودی‌خود نقص محسوب نمی‌شود. منطق برنامه تغییر نکرد.
+- **اعتبارسنجی:** `git diff --check` بدون خطای whitespace اجرا شد.
+- **محدوده:** هنوز تست محاسبات تخفیف/مالیات، ذخیره و بازیابی، روابط رکوردها، SQLite/migration، ماندگاری تصاویر و تغییر حساب Google نوشته نشده است.
+- **محدودیت ساخت:** هیچ APK/AAB محلی ساخته نشده؛ ساخت همچنان فقط از GitHub Actions انجام می‌شود.
+
+### اصلاح محدوده TASK-011 — حذف اعشار (2026-12-18)
+
+- **اصلاح صریح کاربر:** برنامه به پشتیبانی از اعداد اعشاری نیاز ندارد؛ بنابراین اعشار بخشی از نیازمندی یا معیار نقص نیست.
+- هر اشاره قبلی به تست اعشار در TASK-011 با این تصمیم superseded است. استفاده فعلی از `parseInt` برای محدوده اعداد صحیح، به‌خودی‌خود ایراد محسوب نمی‌شود.
+- تست‌های TODO مربوط به `parseNumber` برای اعشار و تست قالب‌بندی اعشاری از `numberUtils.test.ts` حذف شدند.
+- منطق برنامه، محاسبات مالی، ورودی‌ها، وابستگی‌ها و workflow ساخت تغییر نکردند.
+
+### پیشرفت TASK-011 — استخراج و تست محاسبات فاکتور (2026-12-18)
+- با تأیید کاربر، فرمول‌های موجود از `InvoiceScreen.tsx` به تابع خالص `src/utils/invoiceCalculations.ts` منتقل شدند؛ هدف فقط قابل‌آزمایش‌کردن محاسبات بود.
+- شرط مقدار خالی تعداد (=۱)، رفتار تعداد صفر، محاسبه تخفیف، پایه مشمول مالیات، گرد کردن مالیات و مبلغ نهایی حفظ شد.
+- تست مستقیم محاسبات با ۹ حالت اضافه شد؛ از جمله تعداد خالی/صفر، تخفیف بیشتر از مبلغ، مالیات، ارقام فارسی و فاکتور بدون ردیف.
+- نتیجه نهایی `npm test -- --ci`: سه مجموعه و ۲۸ تست موفق.
+- نتیجه نهایی `npx tsc --noEmit`: موفق، بدون خطا.
+- هیچ APK/AAB محلی ساخته نشد؛ commit یا push نیز انجام نشد.
+- موارد باقی‌مانده: ذخیره/بازیابی، ارتباط مشتری/فاکتور/پرداخت، تست یکپارچه SQLite، ماندگاری تصاویر و محافظت تغییر حساب Google Drive.
+
+### TASK-011 — SQLite integration test environment and rollback tests (2026-12-18)
+
+- A test-only adapter now runs the database service against an in-memory SQLite engine through Node's built-in `node:sqlite`; no additional dependency was installed.
+- Added `src/utils/__tests__/expoSqliteTestAdapter.ts`, `src/utils/__tests__/node-sqlite.d.ts`, and `src/utils/__tests__/databaseSqlite.integration.test.ts`.
+- Verified migration from AsyncStorage, SQLite foreign-key enforcement, invoice-item cascade deletion, rollback after a forced invoice-item insertion failure, and restore rollback after a forced settings persistence failure.
+- Jest's default resolver selected `database.js` before `database.ts`; the test explicitly imports `database.ts`. Expo Metro's default source extensions were inspected and confirmed to prioritize TypeScript files before JavaScript, so no production resolver change was made.
+- Final check: `npm test -- --ci && npx tsc --noEmit` — 5 suites / 36 tests passed; TypeScript passed.
+- Limitation: this verifies SQL and transaction semantics using Node's SQLite engine, not Expo's native bridge. Native device verification remains open.
+- No production logic, dependency versions, workflow, user data, signing material, APK/AAB, commit, or push changed.
