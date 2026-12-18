@@ -44,3 +44,21 @@ Distinguish user-confirmed requirements from verified implementation facts, hypo
 - **Verified implementation:** When editing an invoice, its defined `sellerSignature` value takes precedence over the current company setting, including an explicit `null` value.
 - **Verified implementation:** `StoredInvoice` and the database image normalization already support `sellerSignature`; no database schema change was required.
 - **Verification:** `npx tsc --noEmit` passed on 2026-11-30. Runtime preview and save/reopen behavior still require device verification.
+## Release-readiness checkpoint — TASK-008 (2026-12-18)
+
+- **Verified fact:** The active project path is E:\\hadex\\hadman factor; the current release-readiness sequence resumes at TASK-008 after the recorded TASK-006 dependency alignment.
+- **Verified fact:** app.json currently points both expo.icon and android.adaptiveIcon.foregroundImage to assets/icon.png. The splash configuration has only contain mode and a white background, with no Expo splash image path.
+- **Verified fact:** The Android splash window style references a generic splashscreen_logo resource, visually inspected as a grid/target placeholder.
+- **Verified fact:** assets/Icon/icon.png is a different receipt/currency icon and was already modified in Git before the 2026-12-18 assessment. Preserve this user change; do not overwrite it or assume it is the approved primary icon.
+- **Verified fact:** Current Git status showed pre-existing modifications in .expo/devices.json, RELEASE_READINESS_ROADMAP.md, and assets/Icon/icon.png. No application files were changed during the TASK-008 assessment.
+- **Open question:** Which icon asset is the user's approved canonical brand source: assets/icon.png or assets/Icon/icon.png?
+- **Accepted workflow constraint:** No code or asset changes before presenting diagnosis/proposal and receiving explicit approval. APK/AAB creation remains user-owned and GitHub Actions-only.
+
+## TASK-008 implementation checkpoint — 2026-12-18
+
+- **User-confirmed:** The official Hadman Factor icon is the user's dollar/receipt artwork at `assets/Icon/icon.png`; keep the original asset unchanged.
+- **Verified implementation:** `app.json` now uses `assets/icon-square.png` for `expo.icon` and `expo.splash.image`, and the existing `assets/icon-foreground.png` for Android adaptive foreground.
+- **Verified generated assets:** `assets/icon-square.png` is a 1024×1024 RGB square derived from the user's original image by centering it on a white square canvas. Five native `splashscreen_logo.png` resources were regenerated at Android density sizes 288, 432, 576, 864, and 1152 pixels.
+- **Verification:** Expo public config command succeeded and reported the intended paths; PNG dimensions/formats and `git diff --check` passed.
+- **Remaining:** Real-device inspection after the user's GitHub Actions build is still required for launcher/adaptive mask and splash appearance. APK/AAB must not be built locally.
+- **Supersedes prior open question:** The canonical icon choice is no longer open; the user explicitly selected the dollar icon in `assets/Icon/icon.png`.

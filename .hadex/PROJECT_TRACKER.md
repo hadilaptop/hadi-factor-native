@@ -207,3 +207,39 @@
 - **حفاظت داده:** هیچ داده، فاکتور، مشتری، پرداخت، تصویر، دیتابیس یا Backup تغییر داده نشد؛ build/APK جدید نیز ساخته نشد.
 - **محدوده دست‌نخورده:** ورودی تعداد، اعتبارسنجی، اعشار/منفی، قیمت واحد، مالیات، تخفیف و سایر صفحات تغییر نکردند.
 - **هشدارهای توسعه Hadex:** فایل هشدار خارج از محدوده workspace فعال بود و قابل خواندن نشد؛ وضعیت هشدارها قابل بررسی نبود.
+## 20. TASK-008 — Icon and Splash assessment (2026-12-18)
+- **Assessment status:** Initial static and visual assessment completed; no application files modified. TASK-008 remains open pending confirmation of the canonical brand asset and approval of the proposed configuration changes.
+- **Verified current Expo configuration (app.json):**
+  - expo.icon points to ./assets/icon.png.
+  - expo.android.adaptiveIcon.foregroundImage also points to ./assets/icon.png, with white background.
+  - expo.splash defines only resizeMode: contain and white backgroundColor; it does not define a splash image.
+  - npx expo config --type public completed successfully (exit code 0) and reproduced these values.
+- **Verified visual assets:**
+  - assets/icon.png is a full square/rounded-square Hadman Factor brand image containing calculator/invoice artwork and the “Hadman Factor” wordmark.
+  - assets/Icon/icon.png is a visually different receipt-and-currency symbol without the wordmark. Git reports this file as modified before this assessment; treat it as user work and do not overwrite or rename it.
+  - android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png visually matches the current assets/icon.png artwork. The native adaptive-icon XML references this foreground and the white launcher background.
+  - android/app/src/main/res/drawable-mdpi/splashscreen_logo.png is a generic grid/target placeholder, not the Hadman Factor brand artwork. android/app/src/main/res/values/styles.xml sets the splash window background to @drawable/splashscreen_logo.
+- **Current Git state observed (2026-12-18):** .expo/devices.json, RELEASE_READINESS_ROADMAP.md, and assets/Icon/icon.png are modified. Preserve these pre-existing user changes. No app source, app.json, or Android resource file was changed during this assessment.
+- **Confirmed gaps:**
+  1. The Expo config has no branded splash image, while the checked native splash resource is a generic placeholder.
+  2. The same full artwork image is used as both the main app icon and adaptive foreground. It is not a purpose-prepared transparent foreground asset; final adaptive-mask appearance has not been validated on-device.
+  3. Two different icon candidates exist, and the modified alternate asset may represent an in-progress user choice. The canonical icon cannot be inferred safely.
+- **Proposed work (not approved or executed):**
+  1. Confirm which existing image is the approved primary brand/icon source: assets/icon.png or the modified assets/Icon/icon.png.
+  2. Based on that choice, prepare/use an Android adaptive foreground that respects transparency and safe-area/mask constraints, without replacing the user's modified source asset.
+  3. Add a branded splash image to app.json using an approved existing asset or a separately approved image; retain the white background unless the user chooses otherwise.
+  4. Validate resolved Expo config and inspect generated/native resources. Device launcher and splash appearance still require the user's GitHub Actions build and real-device test.
+- **Untouched:** No image assets, app.json, Android resources, user data, signing configuration, workflow, or Git state were changed.
+- **Next decision:** User confirmation of the canonical icon asset is required before editing the app configuration or generating/deriving any new brand artwork.
+
+## 21. TASK-008 — Implementation: official dollar icon and branded splash (2026-12-18)
+- **User-confirmed decision:** The official Hadman Factor icon is the user's dollar/receipt artwork at `assets/Icon/icon.png`. Do not replace or overwrite this source image.
+- **Verified source dimensions:** `assets/Icon/icon.png` is 1312×1199. A square app icon asset is required, so a derived 1024×1024 version was created with the source centered on a white square canvas.
+- **Files changed in this implementation:** `app.json`; new `assets/icon-square.png`; and `android/app/src/main/res/drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/splashscreen_logo.png`.
+- **Configuration:** `expo.icon` now points to `./assets/icon-square.png`; `expo.splash.image` points to the same branded square asset, with `resizeMode: contain` and white background; `expo.android.adaptiveIcon.foregroundImage` points to the existing `./assets/icon-foreground.png` and retains white background.
+- **Native Splash:** All five density-specific `splashscreen_logo.png` resources were regenerated from the derived square artwork at 288, 432, 576, 864, and 1152 pixels.
+- **Verification:** `npx expo config --type public --json` succeeded (exit 0) and returned the expected icon, splash, and adaptive foreground paths. Python/Pillow confirmed the derived icon is 1024×1024 RGB, the adaptive foreground is 1024×1024 RGBA, and all five splash PNGs have the intended dimensions and RGB format. `git diff --check` succeeded (exit 0; only normal Windows LF/CRLF warnings).
+- **Preserved user work:** `assets/Icon/icon.png`, `assets/icon.png`, `assets/icon-foreground.png`, and the previously modified Android mipmap launcher icons were not overwritten in this step. Existing modifications in `.expo/devices.json`, tracker, memory, roadmap, and other project files were preserved.
+- **Untouched:** Application screens/business logic, database/data, Google sign-in/Drive code, signing credentials/configuration, GitHub workflows, and user data. No local APK/AAB build, commit, push, reset, clean, or checkout was performed.
+- **Remaining verification:** Install a GitHub Actions build on a real device and inspect launcher icon cropping, adaptive mask appearance, and splash screen on startup. Thus TASK-008 is implementation-complete and technically config-verified, but not device-accepted yet.
+- **Next roadmap item:** TASK-009 — Android permissions and OS backup policy audit.

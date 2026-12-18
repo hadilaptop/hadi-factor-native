@@ -179,22 +179,25 @@
 - **تأیید کاربر:** ارتقای همین ۱۰ وابستگی تأیید شده بود.
 
 #### TASK-008 — تکمیل تنظیمات آیکون، Adaptive Icon و Splash
-- **وضعیت:** نقص/ابهام تنظیمات مشاهده‌شده.
-- **فایل‌های شروع:** `app.json` و محتویات `assets` و منابع Android.
-- **یافته:** خروجی `npx expo config --type public` مسیر آیکون اصلی و foreground تصویر Adaptive Icon را نشان نداد؛ تنظیم Splash نیز فقط اطلاعات محدود شامل resizeMode و backgroundColor داشت.
-- **بررسی‌های لازم:** فایل‌های تصویری موجود، ابعاد، شفافیت، فرمت، تناسب با آیکون Android و هویت بصری نهایی.
-- **طرح اصلاح پیشنهادی:** از دارایی‌های موجود و تأییدشده پروژه استفاده کن؛ مسیرهای icon، adaptiveIcon.foregroundImage و splash را صحیح تعریف کن. تصویر جدید یا تغییر برند بدون تأیید ساخته نشود.
-- **تست‌ها:** `npx expo config --type public`، ساخت مجدد Native و مشاهده آیکون در لانچر و Splash روی گوشی.
-- **معیار پایان:** آیکون و Splash در نصب واقعی درست و بدون برش/پس‌زمینه ناخواسته دیده شوند.
+- **وضعیت:** اصلاح تنظیمات و منابع Native انجام شد؛ بررسی پیکربندی و صحت فایل‌ها موفق؛ تأیید ظاهری روی دستگاه باقی است.
+- **تصمیم کاربر (2026-12-18):** تصویر دلار/رسید در `assets/Icon/icon.png` آیکون رسمی انتخاب‌شده توسط کاربر است. فایل اصلی نباید بازنویسی شود.
+- **فایل‌های تغییرکرده در این مرحله:** `app.json`، فایل جدید `assets/icon-square.png` و پنج فایل `android/app/src/main/res/drawable-*/splashscreen_logo.png` در پوشه‌های mdpi، hdpi، xhdpi، xxhdpi و xxxhdpi.
+- **شرح اصلاح:** تصویر اصلی با حفظ نسبت ابعاد روی بوم سفید مربعی قرار گرفت و به `assets/icon-square.png` با ابعاد 1024×1024 تبدیل شد؛ منبع اصلی `assets/Icon/icon.png` دست‌نخورده باقی ماند. تنظیم `expo.icon` به فایل مربعی جدید اشاره می‌کند. `expo.android.adaptiveIcon.foregroundImage` روی فایل موجود کاربر `assets/icon-foreground.png` باقی ماند. تصویر Splash نیز در `app.json` به فایل مربعی جدید متصل شد و منابع Native پنج تراکم با همان طرح بازتولید شدند.
+- **پس‌زمینه:** سفید (#ffffff) حفظ شد؛ هیچ تغییر رنگ برند یا طراحی جدید انجام نشد.
+- **تست‌ها:** `npx expo config --type public --json` موفق و خروجی آن مسیرهای icon، splash و adaptive foreground مورد انتظار را نشان داد؛ ابعاد و فرمت PNG هر هفت فایل خروجی بررسی شد؛ `git diff --check` موفق شد.
+- **تست دستگاه:** هنوز انجام نشده است. نمایش نهایی لانچر، ماسک Adaptive Icon و Splash باید پس از ساخت توسط GitHub Actions روی گوشی بررسی شود.
+- **محدوده دست‌نخورده:** فایل‌های اصلی `assets/Icon/icon.png`، `assets/icon.png` و `assets/icon-foreground.png)، فایل‌های mipmap آیکون که از قبل توسط کاربر تغییر کرده بودند، کد صفحات، دیتابیس، تنظیمات ورود Google، امضای Release و workflowها بازنویسی نشدند. هیچ APK/AAB محلی ساخته نشد.
+- **معیار پایان:** تنظیمات و منابع Native صحیح‌اند؛ TASK-008 پس از تأیید ظاهری روی گوشی نهایی بسته می‌شود.
 
 #### TASK-009 — بازبینی مجوزهای Android و سیاست Backup سیستم‌عامل
-- **وضعیت:** نیازمند ممیزی؛ حذف مجوز هنوز مجاز/تأیید نشده.
-- **فایل شروع:** `android/app/src/main/AndroidManifest.xml` و تنظیمات مربوط در `app.json`/Gradle.
-- **یافته:** مجوزهای `RECORD_AUDIO` و `SYSTEM_ALERT_WINDOW` در Manifest مشاهده شده‌اند؛ ضرورت آن‌ها برای قابلیت‌های واقعی نسخه نهایی هنوز مشخص نیست. همچنین `android:allowBackup="true"` است و با توجه به داده‌های مالی و شخصی باید سیاست آن بررسی شود.
-- **بررسی‌های لازم:** تمام مجوزهای ادغام‌شده در Manifest نهایی، کتابخانه‌ای که آن‌ها را اضافه می‌کند، نیاز واقعی قابلیت‌ها، backup rules و داده‌هایی که Android Auto Backup ممکن است کپی کند.
-- **طرح اصلاح پیشنهادی:** فقط مجوزهای غیرضروری پس از اثبات عدم استفاده حذف شوند. سیاست backup سیستم‌عامل باید با SQLite، فایل تصاویر و Backup اختصاصی Google Drive هماهنگ باشد؛ از ایجاد نسخه‌های ناخواسته یا بازیابی ناسازگار جلوگیری شود.
-- **تست‌ها:** بررسی merged manifest، نصب تازه، اجرای قابلیت‌های اصلی و سناریوهای Backup/Restore اندروید.
-- **معیار پایان:** حداقل مجوز لازم، سیاست روشن Backup و نبود اختلال در قابلیت‌های واقعی برنامه.
+- **وضعیت:** اصلاح اولیه Manifest انجام شد؛ تأیید نهایی Release و تست روی دستگاه باقی است.
+- **فایل تغییرکرده:** `android/app/src/main/AndroidManifest.xml` (فقط سه خط مجوز).
+- **حذف‌شده:** `RECORD_AUDIO` (بدون قابلیت ضبط صدا یا وابستگی صوتی)، `SYSTEM_ALERT_WINDOW` (بدون قابلیت Overlay در کد)، و `VIBRATE` (بدون استفاده از API لرزش/هپتیک یا وابستگی اعلان در کد و وابستگی‌های مستقیم).
+- **حفظ‌شده:** `INTERNET`، `READ_EXTERNAL_STORAGE` و `WRITE_EXTERNAL_STORAGE` با محدودیت `maxSdkVersion=32`؛ مجوزهای گالری و ذخیره PDF عمداً حذف نشدند.
+- **سیاست Backup:** مقدار `android:allowBackup="true"` بدون تغییر باقی ماند. Backup اختصاصی Google Drive برنامه دست‌نخورده است؛ Android Auto Backup نیز در این مرحله غیرفعال نشده است.
+- **اعتبارسنجی:** `npx expo config --type public --json` موفق و `git diff --check` موفق بود. تلاش برای تولید merged Release Manifest با `:app:processReleaseMainManifest` به علت resolve نشدن `com.android.tools.build:gradle:8.8.0` در پروژه `react-native-nitro-google-signin` شکست خورد؛ بنابراین merged Release هنوز تأیید نشده است.
+- **تست‌های باقی‌مانده:** رفع/بررسی وابستگی Gradle و تولید merged Release Manifest؛ سپس نصب و تست گالری، خروجی PDF، Google Drive Backup/Restore و رفتار بکاپ سیستم‌عامل روی دستگاه.
+- **معیار پایان:** مجوزهای Release با حداقل نیاز واقعی تطبیق داشته باشند و قابلیت‌های اصلی و مسیرهای Backup/Restore بدون اختلال تأیید شوند.
 
 #### TASK-010 — آماده‌سازی امضای امن نسخه Release
 - **وضعیت:** تأیید نشده.
@@ -308,8 +311,8 @@
 | TASK-004 | باز — ایراد تبدیل تعداد صفر مشاهده شده |
 | TASK-005 | باز — بررسی مدیریت خطای ذخیره |
 | TASK-006 | اصلاح‌شده؛ ۱۰ وابستگی هماهنگ؛ ساخت APK از طریق GitHub توسط کاربر انجام می‌شود |
-| TASK-008 | باز — تنظیمات آیکون و Splash ناقص/نیازمند تأیید |
-| TASK-009 | باز — ممیزی مجوزها و Backup سیستم‌عامل |
+| TASK-008 | اصلاح‌شده؛ تنظیمات Expo و منابع Native به‌روزرسانی و بررسی فنی موفق؛ تست ظاهری گوشی باقی است |
+| TASK-009 | اصلاح اولیه Manifest انجام شد؛ تأیید merged Release و تست دستگاه باقی است |
 | TASK-010 | باز — امضای Release تأیید نشده |
 | TASK-011 | باز — تست خودکار اختصاصی پیدا نشد |
 | TASK-012 | باز — سیاست حریم خصوصی/اطلاعات بازار پیدا نشد |
@@ -359,3 +362,23 @@
 - **تست فنی:** npx tsc --noEmit و git diff --check موفق؛ هشدارهای پایان‌خط LF/CRLF ویندوز، خطای diff نیستند.
 - **تست دستگاه:** بررسی Alert، دکمه انصراف، ثبت مشتری و فاکتور، نام تکراری و نمایش مشتری جدید در فهرست مشتری‌ها باقی است.
 - **یادداشت:** این قابلیت خارج از توالی TASK-001 تا TASK-015 ثبت شده و نباید وضعیت TASK-004 را تغییر دهد.
+---
+
+## HARD RULE: APK/AAB BUILD IS USER-OWNED AND GITHUB-ONLY
+
+- The user builds all APK/AAB outputs through GitHub Actions. The assistant must never build APK/AAB locally.
+- Do not run Gradle assemble/build tasks or retry local APK/AAB generation.
+- For technical checks, inspect source files, configuration, GitHub workflows, and existing logs only; do not start a local build.
+- TASK-015 means reviewing workflow/settings and recording the result of the build performed by the user on GitHub; it does not authorize the assistant to produce an APK/AAB.
+- This rule overrides any older or conflicting wording elsewhere in this roadmap. Change it only if the user explicitly revises this instruction.
+
+### اجرای TASK-008 — آیکون و Splash (2026-12-18)
+
+- کاربر تأیید کرد آیکون رسمی همان طرح دلاری موجود در `assets/Icon/icon.png` است.
+- برای رعایت نیاز مربعی آیکون فروشگاه/Expo، منبع 1312×1199 بدون تغییر نگه داشته شد و نسخه مربعی 1024×1024 با حاشیه سفید در `assets/icon-square.png` ساخته شد.
+- `app.json`: مسیر `expo.icon` و `expo.splash.image` به `./assets/icon-square.png` تنظیم شد؛ foreground تطبیقی از `./assets/icon-foreground.png` استفاده می‌کند و پس‌زمینه سفید باقی ماند.
+- پنج منبع Native به نام `splashscreen_logo.png` در تراکم‌های mdpi تا xxxhdpi با همان طرح دلار بازتولید شدند.
+- `npx expo config --type public --json` موفق شد و مسیرهای تنظیم‌شده را تأیید کرد؛ ابعاد/فرمت PNGها و `git diff --check` نیز موفق بودند.
+- تست روی دستگاه انجام نشده است؛ بررسی برش آیکون، ماسک Adaptive Icon و Splash واقعی پس از ساخت GitHub Actions باقی است.
+- فایل‌های اصلی کاربر، mipmapهای از قبل تغییرکرده، سورس صفحات، دیتابیس، تنظیمات Google، امضا و workflowها دست‌نخورده ماندند. APK/AAB محلی ساخته نشد.
+- **نقطه ادامه:** TASK-008 از نظر تنظیمات و فایل‌های پروژه اصلاح‌شده است؛ پس از تست ظاهری گوشی نهایی می‌شود. سپس TASK-009 طبق ترتیب نقشه راه آغاز شود.
